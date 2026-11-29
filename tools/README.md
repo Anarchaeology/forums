@@ -43,3 +43,8 @@ at a time, and turned into `threads.jsonl.gz` by `ExtractForum.cs`. Those saved 
 Extract can't be run again; it stays here as the record of how the threads were read: which boards they were placed
 on (`data\board_map.tsv`, `data\launch_general_sort.tsv`), which off-topic threads were kept
 (`data\offtopic_review.tsv`), and how links were rewritten.
+
+The 2000 pre-beta board (Before the Beta, added November 2026) came from 267 saved pages of
+www.anarchy-online.com/community/bulletinboard/, kept in `ao_forum_harvest\prebeta\`.
+`python -I ExtractPrebeta.py PREBETAFOLDER IN.jsonl.gz OUT.jsonl.gz` reads them and writes the threads file with the
+pre-beta threads added at the end (replacing any it already had). Recover reads them back like the rest.

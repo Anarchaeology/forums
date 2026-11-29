@@ -102,6 +102,7 @@ foreach (var line in ReadLines(threadsPath))
     if (movedTo.ContainsKey(r.GetProperty("key").GetString()!)) continue;
     var posts = UniquePosts(r);
     int n = posts.Count;
+    bool noStart = r.TryGetProperty("noStart", out var ns) && ns.GetBoolean();   // the first message wasn't saved
     var t = new ThreadInfo
     {
         Key = r.GetProperty("key").GetString()!, Src = r.GetProperty("src").GetString()!, Title = Str(r, "title"),
@@ -130,7 +131,7 @@ foreach (var line in ReadLines(threadsPath))
             (!lastAvatar.TryGetValue(member, out var had) || rank > had.Rank || (rank == had.Rank && d > had.When)))
             lastAvatar[member] = (rank, d, av);
         // Threads they started, for their profile; a thread whose first page wasn't saved has no known starter
-        if (i == 0 && !p.TryGetProperty("gap", out _))
+        if (i == 0 && !p.TryGetProperty("gap", out _) && !noStart)
         {
             if (!started.TryGetValue(member, out var list)) started[member] = list = [];
             list.Add(t);
@@ -194,7 +195,7 @@ File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");
     sb.Append($"""
         <table class="welcome"><tr><td colspan="2">
         <b>Welcome to the Anarchy Online Bulletin Board archive.</b><br><br>
-        This is Funcom's official Anarchy Online forum as it was from the beta in May 2001 to the end of 2003,
+        This is Funcom's official Anarchy Online forum as it was from before the beta in 2000, through the beta in May 2001 and on to the end of 2003,
         rebuilt from the copies the Internet Archive's Wayback Machine saved. Nothing can be posted any more.
         Read <a href="about.html">about this archive</a> for where the threads come from and what didn't survive.<hr>
         </td></tr><tr><td class="small">Total Threads: <b>{totalThreads:N0}</b> | Total Posts: <b>{totalPosts:N0}</b></td>
@@ -272,6 +273,9 @@ foreach (var line in ReadLines(threadsPath))
     var posts = UniquePosts(r);
     int later = r.GetProperty("later").GetInt32(), gapAfter = r.GetProperty("gapAfter").GetInt32();
     string saved = r.TryGetProperty("saved", out var sv) ? sv.GetString() ?? "" : "";
+    // The pre-beta board: messages its pages name whose text wasn't saved, and a first message that wasn't
+    int unsaved = r.TryGetProperty("unsaved", out var us) ? us.GetInt32() : 0;
+    bool firstLost = r.TryGetProperty("noStart", out var fl) && fl.GetBoolean();
     int index = t.Board.Threads.IndexOf(t);
     var newer = index > 0 ? t.Board.Threads[index - 1] : null;
     var older = index + 1 < t.Board.Threads.Count ? t.Board.Threads[index + 1] : null;
@@ -281,7 +285,7 @@ foreach (var line in ReadLines(threadsPath))
         int boardPage = index / ThreadsPerPage + 1;
         string nav = $"<a href=\"../index.html\">Anarchy Online Bulletin Board</a> &gt; {Enc(t.Board.Category)} &gt; " +
                      $"<a href=\"../forum/{t.Board.Slug}{(boardPage > 1 ? "-" + boardPage : "")}.html\">{Enc(t.Board.Shown)}</a> &gt; {Enc(t.Title)}";
-        sb.Append(Header("../", $"Anarchy Online Bulletin Board - {t.Title}", nav, t.Src == "launch" ? "From the 2001 launch forum" : ""));
+        sb.Append(Header("../", $"Anarchy Online Bulletin Board - {t.Title}", nav, t.Src switch { "launch" => "From the 2001 launch forum", "prebeta" => "From the 2000 pre-beta board", _ => "" }));
         string pageNav = PageNav(t.Pages, page, p => ThreadFile(t.Key, p));
         sb.Append("<table class=\"threadnav\"><tr><td>").Append(t.Pages > 1 ? pageNav : "&nbsp;").Append("</td><td class=\"right small\">")
           .Append(older is null ? "" : $"<img src=\"../images/prev.gif\" alt=\"\"> <a href=\"{older.Key}.html\">Last Thread</a> &nbsp; ")
@@ -292,6 +296,7 @@ foreach (var line in ReadLines(threadsPath))
           .Append($"<tr class=\"thead\" data-pagefind-ignore><td class=\"author\">Author<span data-pagefind-filter=\"board:{Enc(t.Board.Shown)}\"></span>")
           .Append($"<span data-pagefind-filter=\"year:{t.First.Year}\"></span></td><td>Thread</td></tr>\n");
         int start = (page - 1) * PostsPerPage;
+        if (page == 1 && firstLost) sb.Append("<tr><td colspan=\"2\" class=\"gap\">The first message of this thread wasn't saved.</td></tr>\n");
         for (int i = start; i < Math.Min(posts.Count, start + PostsPerPage); i++)
         {
             var p = posts[i];
@@ -326,6 +331,7 @@ foreach (var line in ReadLines(threadsPath))
         if (page == t.Pages)
         {
             if (gapAfter > 0) sb.Append($"<tr><td colspan=\"2\" class=\"gap\">{(gapAfter == 1 ? "The last page of this thread wasn't saved." : $"The last {gapAfter} pages of this thread weren't saved.")}</td></tr>\n");
+            if (unsaved > 0) sb.Append($"<tr><td colspan=\"2\" class=\"gap\">{(unsaved == 1 ? "One more message in this thread is named on the saved pages, but its text wasn't saved." : $"{unsaved} more messages in this thread are named on the saved pages, but their text wasn't saved.")}</td></tr>\n");
             if (later > 0) sb.Append($"<tr><td colspan=\"2\" class=\"gap\">This thread continued after 2003; its {later:N0} later {(later == 1 ? "reply isn't" : "replies aren't")} part of this archive.</td></tr>\n");
         }
         sb.Append("</table>\n");
@@ -466,12 +472,15 @@ static string SourceName(string src) => src switch
 {
     "archive" => "Funcom's forum archive, saved by the Wayback Machine in 2025",
     "live" => "saved by the Wayback Machine while the forum was live",
+    "prebeta" => "the 2000 pre-beta board, saved by the Wayback Machine",
     _ => "the 2001 launch forum, saved by the Wayback Machine",
 };
 
 // Members by forum number (the archive and the live forum share them); by name when a page didn't say. The launch
-// forum had its own accounts, and its printable pages give names only, so its members go by name.
+// forum had its own accounts, and its printable pages give names only, so its members go by name. The 2000 pre-beta
+// board's accounts were on Funcom's website, a year before this forum, so its members are kept apart.
 string MemberKey(string src, string uid, string author) =>
+    src == "prebeta" ? "name:2000:" + author.ToLowerInvariant() :
     src != "launch" && uid != "" ? uid : accountByName.TryGetValue(author, out var account) ? account : "name:" + author.ToLowerInvariant();
 
 // A member's profile page: their forum number, or for members known only by name, a short code made from the name
@@ -576,6 +585,7 @@ static string Footer(string root) => $"""
 string About()
 {
     int archive = threads.Count(t => t.Src == "archive"), live = threads.Count(t => t.Src == "live"), launch = threads.Count(t => t.Src == "launch");
+    var prebeta = threads.Where(t => t.Src == "prebeta").ToList();
     string issues = repo != "" ? $"<a href=\"{Enc(repo)}/issues\">open an issue</a>" : "get in touch";
     var missing = boards.Where(b => b.Aug2002 > 0 && CoverageNote(b) != "").Select(b => $"{Enc(b.Name)} ({b.Aug2002:N0})");
     return Header("", "Anarchy Online Bulletin Board - About this archive",
@@ -584,7 +594,8 @@ string About()
         <h2>About this archive</h2>
         <p>Funcom ran the official Anarchy Online forums from before the game's launch in June 2001. Years later the old
         forum became a read-only archive at forums-archive.anarchy-online.com, which went offline in 2025. This site
-        rebuilds the forum's first years, from the beta in May 2001 to the end of 2003, from the copies the Internet
+        rebuilds the forum's first years, from before the beta in 2000, through the beta in May 2001 and on to the
+        end of 2003, out of the copies the Internet
         Archive's <a href="https://web.archive.org/">Wayback Machine</a> saved, and shows them the way the forum
         looked in 2002.</p>
 
@@ -596,6 +607,10 @@ string About()
         people used at the time.</li>
         <li><b>The 2001 launch forum</b> (aoforums.funcom.com, frozen in September 2001): {launch:N0} threads, from the
         beta in May 2001 to that September. The Wayback Machine saved very little of it; it had 34,458 threads.</li>
+        <li><b>The pre-beta board</b> on Funcom's Anarchy Online site (www.anarchy-online.com/community/bulletinboard/),
+        in 2000, a year before the game's launch: {prebeta.Count:N0} threads with {prebeta.Sum(t => t.Posts):N0} posts.
+        Only the copies saved in May 2000 show the messages' text, from 22-24 April 2000; copies saved later show the
+        messages empty. The board's own accounts are kept apart from the forum's, even where a name is the same.</li>
         </ul>
         <p>Every thread links to the saved copy it was rebuilt from.</p>
 
@@ -605,7 +620,7 @@ string About()
         "Buzz" boards on Role-Playing, which they replaced; the Profession Academies on their professions; New Arrivals on
         Beginners' Corner; Knowledge Database on The World of Rubi-Ka; Tech Help on Other Technical Issues; and so on.
         Shade and Keeper, the professions added with Shadowlands in 2003, have boards of their own. The launch forum's
-        General board was sorted thread by thread.</p>
+        General board was sorted thread by thread. The pre-beta board of 2000 is last, under Before the Beta.</p>
 
         <h3>What didn't survive</h3>
         <ul>

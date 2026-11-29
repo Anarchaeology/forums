@@ -7,6 +7,7 @@
 #   - links between threads and posts go back to the @t:/@p: form BuildForum resolves; links it had already
 #     turned into plain text (threads left out) stay plain text;
 #   - threads saved twice, which BuildForum left out, aren't recovered (nothing showed them).
+# The 2000 pre-beta board's threads (keys p..., added by ExtractPrebeta.py) come back the same way.
 # Threads are written in the order of random.html's list, which is the order of the lost file.
 #
 # Checked on 29 Nov 2026: 24,396 threads and 287,043 posts recovered; BuildForum on the result matched the
@@ -31,7 +32,7 @@ for l in open(os.path.join(repo, 'tools', 'data', 'boards.tsv'), encoding='utf-8
 
 files = defaultdict(dict)
 for fn in os.listdir(os.path.join(repo, 'thread')):
-    m = re.fullmatch(r'(l?\d+)(?:-(\d+))?\.html', fn)
+    m = re.fullmatch(r'([lp]?\d+)(?:-(\d+))?\.html', fn)
     if m: files[m.group(1)][int(m.group(2) or 1)] = fn
 
 MONTHS = 'January February March April May June July August September October November December'.split()
@@ -39,7 +40,7 @@ def when(longdate, hm):
     m = re.fullmatch(r'(\w+) (\d+)(?:st|nd|rd|th), (\d{4})', longdate.strip())
     return f'{m.group(3)}-{MONTHS.index(m.group(1)) + 1:02d}-{int(m.group(2)):02d} {hm}'
 
-link_t = re.compile(r'(href|src)="(l?\d+)(?:-(\d+))?\.html(#post(\d+))?"')
+link_t = re.compile(r'(href|src)="([lp]?\d+)(?:-(\d+))?\.html(#post(\d+))?"')
 def unresolve(h):
     h = h.replace('="../images/', '="@img/')
     def f(m):
@@ -57,7 +58,7 @@ n_threads = n_posts = 0
 with gzip.open(out, 'wt', encoding='utf-8', newline='\n') as o:
     for key in order:
         pages = files[key]
-        rec = None; posts = []; later = gap_after = 0
+        rec = None; posts = []; later = gap_after = unsaved = 0; no_start = False
         for pn in sorted(pages):
             s = open(os.path.join(repo, 'thread', pages[pn]), encoding='utf-8').read()
             if rec is None:
@@ -67,7 +68,8 @@ with gzip.open(out, 'wt', encoding='utf-8', newline='\n') as o:
                 foot = re.findall(r'<table class="threadnav"><tr><td>.*?</td><td class="right small">(.*?)</td></tr></table>', s)[-1]
                 sv = re.match(r'<a href="([^"]*)">The saved copy</a> \((.*)\)$', foot)
                 srcname = sv.group(2) if sv else foot
-                src = 'archive' if srcname.startswith("Funcom's") else 'live' if srcname.startswith('saved by') else 'launch'
+                src = ('archive' if srcname.startswith("Funcom's") else 'live' if srcname.startswith('saved by')
+                       else 'prebeta' if srcname.startswith('the 2000 pre-beta') else 'launch')
                 rec = {'key': key, 'src': src, 'cat': cat, 'board': board, 'title': U(nav.group(3))}
                 if sv: rec['saved'] = U(sv.group(1))
             # walk the rows in order: gaps belong to the post after them; gaps after the last post are gapAfter/later
@@ -83,6 +85,8 @@ with gzip.open(out, 'wt', encoding='utf-8', newline='\n') as o:
                     elif m := re.match(r'The last (\d+) pages', t): gap_after = int(m.group(1))
                     elif t.startswith('The last page'): gap_after = 1
                     elif m := re.search(r'its ([\d,]+) later', t): later = int(m.group(1).replace(',', ''))
+                    elif t.startswith('The first message of this thread'): no_start = True
+                    elif m := re.match(r'(One|\d+) more messages? in this thread', t): unsaved = 1 if m.group(1) == 'One' else int(m.group(1))
                     else: raise ValueError((key, t))
                     pos = mg.end(); continue
                 if not mp: break
@@ -115,7 +119,9 @@ with gzip.open(out, 'wt', encoding='utf-8', newline='\n') as o:
                 p['h'] = unresolve(msg)
                 posts.append(p)
                 pos = mp.end()
-        rec['later'] = later; rec['gapAfter'] = gap_after; rec['posts'] = posts
+        rec['later'] = later; rec['gapAfter'] = gap_after
+        if rec['src'] == 'prebeta': rec['unsaved'] = unsaved; rec['noStart'] = no_start
+        rec['posts'] = posts
         o.write(json.dumps(rec, ensure_ascii=False) + '\n')
         n_threads += 1; n_posts += len(posts)
 print(n_threads, 'threads,', n_posts, 'posts')
