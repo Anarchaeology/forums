@@ -93,6 +93,7 @@ string avatarDir = Path.Combine(themeDir, "images", "avatars");
 var avatarFiles = Directory.EnumerateFiles(avatarDir, "*", SearchOption.AllDirectories)
     .Select(f => Path.GetRelativePath(avatarDir, f).Replace('\\', '/')).ToHashSet();
 var joined = new Dictionary<string, (DateTime Saved, DateTime First)>();
+var joinedPrebeta = new Dictionary<string, (DateTime Saved, DateTime First)>();
 var memberPosts = new Dictionary<string, int>();
 var started = new Dictionary<string, List<ThreadInfo>>();
 foreach (var line in ReadLines(threadsPath))
@@ -138,11 +139,13 @@ foreach (var line in ReadLines(threadsPath))
         }
         // A member's join month: the forum's own "Registered" month where a saved page shows one, otherwise the
         // month of their first post here. The forum showed "Jan 1970" for accounts with no join date; those count
-        // as unknown.
+        // as unknown. Posts on the 2000 pre-beta board count only for members with no forum posts: that board had
+        // accounts of its own, and the forum's accounts began in 2001.
         string reg = Str(p, "reg");
         var saved = reg != "" ? DateTime.ParseExact(reg, "MMM yyyy", en) : DateTime.MaxValue;
         if (saved.Year < 2000) saved = DateTime.MaxValue;
-        joined[member] = joined.TryGetValue(member, out var j)
+        var joinedHere = t.Src == "prebeta" ? joinedPrebeta : joined;
+        joinedHere[member] = joinedHere.TryGetValue(member, out var j)
             ? (saved < j.Saved ? saved : j.Saved, d < j.First ? d : j.First) : (saved, d);
         // Post counts are counted here: the saved pages' own counts are from whatever day each page was saved.
         memberPosts[member] = memberPosts.GetValueOrDefault(member) + 1;
@@ -477,11 +480,10 @@ static string SourceName(string src) => src switch
 };
 
 // Members by forum number (the archive and the live forum share them); by name when a page didn't say. The launch
-// forum had its own accounts, and its printable pages give names only, so its members go by name. The 2000 pre-beta
-// board's accounts were on Funcom's website, a year before this forum, so its members are kept apart.
+// forum and the 2000 pre-beta board had their own accounts, and their pages give names only, so their members go by
+// name.
 string MemberKey(string src, string uid, string author) =>
-    src == "prebeta" ? "name:2000:" + author.ToLowerInvariant() :
-    src != "launch" && uid != "" ? uid : accountByName.TryGetValue(author, out var account) ? account : "name:" + author.ToLowerInvariant();
+    src is not ("launch" or "prebeta") && uid != "" ? uid : accountByName.TryGetValue(author, out var account) ? account : "name:" + author.ToLowerInvariant();
 
 // A member's profile page: their forum number, or for members known only by name, a short code made from the name
 static string MemberFile(string member) => (member.StartsWith("name:")
@@ -491,7 +493,7 @@ static string MemberFile(string member) => (member.StartsWith("name:")
 // (accounts re-made after 2003, seen on pages saved later) gives way to the first post's month.
 string JoinMonth(string member)
 {
-    var jn = joined[member];
+    var jn = joined.TryGetValue(member, out var forum) ? forum : joinedPrebeta[member];
     var firstMonth = new DateTime(jn.First.Year, jn.First.Month, 1);
     return (jn.Saved <= firstMonth ? jn.Saved : firstMonth).ToString("MMM yyyy", en);
 }
@@ -610,7 +612,7 @@ string About()
         <li><b>The pre-beta board</b> on Funcom's Anarchy Online site (www.anarchy-online.com/community/bulletinboard/),
         in 2000, a year before the game's launch: {prebeta.Count:N0} threads with {prebeta.Sum(t => t.Posts):N0} posts.
         Only the copies saved in May 2000 show the messages' text, from 22-24 April 2000; copies saved later show the
-        messages empty. The board's own accounts are kept apart from the forum's, even where a name is the same.</li>
+        messages empty.</li>
         </ul>
         <p>Every thread links to the saved copy it was rebuilt from.</p>
 

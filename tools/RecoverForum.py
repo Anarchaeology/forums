@@ -95,7 +95,7 @@ with gzip.open(out, 'wt', encoding='utf-8', newline='\n') as o:
                 if pending_gap: p['gap'] = pending_gap; pending_gap = 0
                 ma = re.match(r'<b class="name"><a href="../member/([^"]+)\.html">(.*?)</a></b>', auth)
                 p['a'] = U(ma.group(2))
-                if src != 'launch' and ma.group(1).isdigit(): p['uid'] = ma.group(1)
+                if src not in ('launch', 'prebeta') and ma.group(1).isdigit(): p['uid'] = ma.group(1)
                 if mu := re.search(r'<span class="small usertitle">(.*?)</span>', auth): p['ut'] = U(mu.group(1))
                 if mv := re.search(r'<img class="avatar" src="../images/avatars/([^"]+)"', auth): p['av'] = mv.group(1)
                 if mr := re.search(r'Registered: (\w{3} \d{4})', auth): p['reg'] = mr.group(1)
