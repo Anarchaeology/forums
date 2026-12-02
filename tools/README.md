@@ -44,6 +44,11 @@ Extract can't be run again; it stays here as the record of how the threads were 
 on (`data\board_map.tsv`, `data\launch_general_sort.tsv`), which off-topic threads were kept
 (`data\offtopic_review.tsv`), and how links were rewritten.
 
+In December 2026 damaged letters were put right in the published pages, so Recover reads them back correct and a
+`threads.jsonl.gz` older than that has them wrong. 77 threads saved from the live forum had been read as UTF-8, which
+turned their Windows-1252 letters and punctuation into replacement characters (or, between two letters, into
+apostrophes); each was restored from the saved copy's own bytes. Build now shows a replacement character as it is.
+
 The 2000 pre-beta board (Before the Beta, added November 2026) came from 267 saved pages of
 www.anarchy-online.com/community/bulletinboard/, kept in `ao_forum_harvest\prebeta\`.
 `python -I ExtractPrebeta.py PREBETAFOLDER IN.jsonl.gz OUT.jsonl.gz` reads them and writes the threads file with the

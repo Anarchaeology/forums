@@ -526,14 +526,14 @@ static string LongDate(DateTime d)
 static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? Typed(v.GetString() ?? "") : "";
 
 // Text as its writers typed it. Funcom's archive (and some older pages) kept Windows punctuation (’ “ ” … – — ™) as
-// the control characters U+0080-U+009F, which browsers don't show; they map back exactly. A replacement character
-// between two letters ("won?t", "it?s") is an apostrophe lost before the page was saved.
+// the control characters U+0080-U+009F, which browsers don't show; they map back exactly. A replacement character (�)
+// is shown as it is: between two letters it isn't always an apostrophe (Exupéry, "one…you", "it´s"), so what it was
+// has to come from the saved page's own bytes.
 static string Typed(string s)
 {
     const string Windows = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ";
-    if (s.Any(c => c is >= '\u0080' and <= '\u009f'))
-        s = string.Concat(s.Select(c => c is >= '\u0080' and <= '\u009f' ? Windows[c - 0x80] : c));
-    return s.Contains('�') ? Regex.Replace(s, @"(\p{L})�(?=\p{L})", "$1’") : s;
+    return s.Any(c => c is >= '\u0080' and <= '\u009f')
+        ? string.Concat(s.Select(c => c is >= '\u0080' and <= '\u009f' ? Windows[c - 0x80] : c)) : s;
 }
 
 // A thread's posts, each once: the Wayback Machine sometimes saved one page under several page numbers, which
