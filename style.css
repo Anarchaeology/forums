@@ -43,6 +43,8 @@ table { border-collapse: separate; }
 .posts .author { width: 175px; vertical-align: top; }
 .posts .body { vertical-align: top; }
 .posts .name { font-size: 13px; }
+h3.name { display: inline; margin: 0; font-weight: bold; }
+.posts mark { background: #ff9933; color: #000; }
 .posts .name a { color: inherit; text-decoration: none; }
 .posts .name a:hover { text-decoration: underline; }
 .avatar { margin-top: 4px; }

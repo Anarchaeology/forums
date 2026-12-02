@@ -5,7 +5,7 @@
 //   forum/<board>.html     thread lists, latest activity first, 50 threads a page (<board>-2.html, ...)
 //   thread/<key>.html      threads, 20 posts a page (<key>-2.html, ...); launch-forum threads are l<id>
 //   member/<id>.html       each member's profile, with the threads they started (<id> is their forum number)
-//   about.html, search.html, random.html, 404.html, style.css, robots.txt, images/ (the 2002 theme images, from THEMEFOLDER)
+//   about.html, search.html, search.js, mark.js, random.html, 404.html, style.css, robots.txt, images/ (the 2002 theme images, from THEMEFOLDER)
 // Pages left from an earlier build that this build no longer makes are removed (in forum/, thread/ and member/ only).
 //
 // Needs the .NET 10 SDK. Run from this tools folder:
@@ -177,6 +177,9 @@ foreach (var file in Directory.EnumerateFiles(Path.Combine(themeDir, "images"), 
     if (!File.Exists(dest) || new FileInfo(dest).Length != new FileInfo(file).Length) File.Copy(file, dest, true);
 }
 File.WriteAllText(Path.Combine(siteDir, "style.css"), Css, new UTF8Encoding(false));
+// the search page's script, and the one that marks on a thread page what a search found
+foreach (string js in new[] { "search.js", "mark.js" })
+    File.Copy(Path.Combine(siteDir, "tools", js), Path.Combine(siteDir, js), true);
 File.WriteAllText(Path.Combine(siteDir, "robots.txt"), Robots, new UTF8Encoding(false));
 File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");
 
@@ -288,7 +291,8 @@ foreach (var line in ReadLines(threadsPath))
         int boardPage = index / ThreadsPerPage + 1;
         string nav = $"<a href=\"../index.html\">Anarchy Online Bulletin Board</a> &gt; {Enc(t.Board.Category)} &gt; " +
                      $"<a href=\"../forum/{t.Board.Slug}{(boardPage > 1 ? "-" + boardPage : "")}.html\">{Enc(t.Board.Shown)}</a> &gt; {Enc(t.Title)}";
-        sb.Append(Header("../", $"Anarchy Online Bulletin Board - {t.Title}", nav, t.Src switch { "launch" => "From the 2001 launch forum", "prebeta" => "From the 2000 pre-beta board", _ => "" }));
+        sb.Append(Header("../", $"Anarchy Online Bulletin Board - {t.Title}", nav, t.Src switch { "launch" => "From the 2001 launch forum", "prebeta" => "From the 2000 pre-beta board", _ => "" },
+            "<script src=\"../mark.js\" defer></script>\n"));
         string pageNav = PageNav(t.Pages, page, p => ThreadFile(t.Key, p));
         sb.Append("<table class=\"threadnav\"><tr><td>").Append(t.Pages > 1 ? pageNav : "&nbsp;").Append("</td><td class=\"right small\">")
           .Append(older is null ? "" : $"<img src=\"../images/prev.gif\" alt=\"\"> <a href=\"{older.Key}.html\">Last Thread</a> &nbsp; ")
@@ -310,9 +314,12 @@ foreach (var line in ReadLines(threadsPath))
             string member = MemberKey(t.Src, Str(p, "uid"), author);
             string reg = JoinMonth(member), pc = memberPosts[member].ToString(en), avatar = Avatar(member);
             string anchor = p.TryGetProperty("pid", out var pid) ? $" id=\"post{pid.GetInt64()}\"" : "";
+            // the name is a heading with an id of its own, so a search lists a thread's matching posts and opens at them
+            // (Pagefind cuts a page only at headings; search.js turns the h into the post's own id)
+            var (nameStart, nameEnd) = anchor != "" ? ($"<h3 class=\"name\" id=\"h{pid.GetInt64()}\" data-pagefind-weight=\"1\">", "</h3>") : ("<b class=\"name\">", "</b>");
             var when = DateTime.Parse(Str(p, "d"), en);
-            sb.Append($"<tr class=\"post\"{anchor}><td class=\"{alt} author\"><b class=\"name\"><a href=\"../member/{MemberFile(member)}\">{Enc(author)}</a></b>")
-              .Append(userTitle != "" ? $"<br><span class=\"small usertitle\">{Enc(userTitle)}</span>" : "")
+            sb.Append($"<tr class=\"post\"{anchor}><td class=\"{alt} author\">{nameStart}<a href=\"../member/{MemberFile(member)}\">{Enc(author)}</a>{nameEnd}")
+              .Append(userTitle != "" ? $"<br><span class=\"small usertitle\" data-pagefind-ignore>{Enc(userTitle)}</span>" : "")
               .Append(avatar != "" ? $"<br><img class=\"avatar\" src=\"../images/avatars/{avatar}\" alt=\"\">" : "")
               .Append(reg != "" || pc != "" ? $"<p class=\"small userinfo\" data-pagefind-ignore>{(reg != "" ? $"Registered: {Enc(reg)}<br>" : "")}{(pc != "" ? $"Posts: {Enc(pc)}" : "")}</p>" : "")
               .Append($"</td><td class=\"{alt} body\">");
@@ -399,17 +406,9 @@ Write("random.html", Header("", "Anarchy Online Bulletin Board - Random thread",
 Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
     "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; Search", "") + """
     <link href="pagefind/pagefind-ui.css" rel="stylesheet">
-    <div id="search"></div>
+    <div id="search" data-post="post"></div>
     <script src="pagefind/pagefind-ui.js"></script>
-    <script>
-    // Pagefind places results under wherever its own files are served from (/forums/ on GitHub Pages), so search
-    // works from /forums/search as well as /forums/search.html.
-    if (window.PagefindUI)
-      new PagefindUI({ element: "#search", showSubResults: true, showImages: false, resetStyles: false, pageSize: 10,
-        translations: { placeholder: "Search posts, titles and names" } });
-    else
-      document.getElementById("search").innerHTML = "<p>Search isn't available yet: its index hasn't been built.</p>";
-    </script>
+    <script src="search.js"></script>
 
     """ + Footer(""));
 // The page GitHub Pages shows for an address that doesn't exist: the forum's own 2002 error message ("vBulletin
@@ -759,6 +758,8 @@ partial class Program
         .posts .author { width: 175px; vertical-align: top; }
         .posts .body { vertical-align: top; }
         .posts .name { font-size: 13px; }
+        h3.name { display: inline; margin: 0; font-weight: bold; }
+        .posts mark { background: #ff9933; color: #000; }
         .posts .name a { color: inherit; text-decoration: none; }
         .posts .name a:hover { text-decoration: underline; }
         .avatar { margin-top: 4px; }

@@ -22,7 +22,7 @@ dotnet run BuildForum.cs -- "PATH\TO\threads.jsonl.gz" .. .. --repo "https://git
 ```
 
 The second argument is the folder holding the theme images (`images\`), which is the repository itself. Writes
-`index.html`, `forum\`, `thread\`, `member\`, `about.html`, `search.html`, `random.html`, `404.html`, `style.css`,
+`index.html`, `forum\`, `thread\`, `member\`, `about.html`, `search.html`, `search.js`, `mark.js`, `random.html`, `404.html`, `style.css`,
 `robots.txt` and `images\` into the repository root, and removes thread, board and member pages an earlier build
 made that this one doesn't. The board list is `data\boards.tsv`.
 
