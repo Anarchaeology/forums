@@ -788,6 +788,20 @@ partial class Program
           --pagefind-ui-border-width: 1px; --pagefind-ui-border-radius: 0; --pagefind-ui-font: Verdana, Arial, Helvetica, sans-serif; }
         .pagefind-ui mark { background: none; color: #ffffcc; font-weight: bold; }
         .pagefind-ui__result-link { color: #ff9933 !important; }
+        /* a little tighter, Clear as plain text in the box, no frame round the filters (Pagefind's own stylesheet loads after
+           this one, so these go through #search) */
+        #search .pagefind-ui { --pagefind-ui-scale: .75; }
+        #search .pagefind-ui__search-clear { background: none; border: 0; box-shadow: none; color: #ffcc66; font: 11px Verdana, Arial, sans-serif;
+          height: calc(64px * var(--pagefind-ui-scale) - 4px); top: 2px; right: 2px; padding: 0 10px; cursor: pointer; }
+        #search .pagefind-ui__search-clear:hover { color: #ffffcc; text-decoration: underline; }
+        #search .pagefind-ui__search-input::placeholder { color: #cfb38a; opacity: 1; }
+        #search fieldset.pagefind-ui__filter-panel { border: 0; padding: 0; margin: 0; }
+        #search .pagefind-ui__drawer { gap: 12px 24px; }
+        #search .pagefind-ui__results-area { margin-top: 10px; }
+        #search .pagefind-ui__message { height: auto; padding: 0; margin: 4px 0 8px; }
+        #search .pagefind-ui__result { padding: 7px 0; }
+        #search .pagefind-ui__result-title { margin: 0 0 3px; }
+        #search .pagefind-ui__result-excerpt { margin: 0; }
         .about { max-width: 760px; line-height: 1.5; }
         .about h2 { font-size: 16px; }
         .about h3 { font-size: 13px; margin-top: 20px; }
