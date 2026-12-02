@@ -5,26 +5,31 @@
   const marks = new URLSearchParams(location.search).getAll('mark').slice(0, 40)
     .map(m => m.split(/\s+/).map(bare).filter(Boolean)).filter(m => m.length);
   if (!marks.length) return;
-  const found = [];
+  const at = new Map();      // a text node -> the [start, end] pieces to mark in it
   for (const el of document.querySelectorAll('.message, .sig, .edited, .posttitle, .tf-ptitle, .bigusername, .name')) {
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) {
-      const n = walk.currentNode, words = [...n.nodeValue.matchAll(/\S+/g)].map(m => [m.index, m[0], bare(m[0])]);
-      const at = [];
-      for (let i = 0; i < words.length; i++) {
-        const m = marks.find(m => m.every((w, k) => words[i + k] && words[i + k][2] === w));
-        if (!m) continue;
-        const first = words[i], last = words[i + m.length - 1];
-        at.push([first[0] + first[1].search(/[\p{L}\p{N}]/u), last[0] + last[1].replace(/[^\p{L}\p{N}]+$/u, '').length]);
-        i += m.length - 1;
+    // the words of the whole post, so a phrase is found across a line break, a link, bold text or a smilie
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), words = [];
+    while (walk.nextNode()) for (const m of walk.currentNode.nodeValue.matchAll(/\S+/g)) {
+      const b = bare(m[0]);
+      if (b) words.push({ n: walk.currentNode, b, s: m.index + m[0].search(/[\p{L}\p{N}]/u), e: m.index + m[0].replace(/[^\p{L}\p{N}]+$/u, '').length });
+    }
+    for (let i = 0; i < words.length; i++) {
+      const m = marks.find(m => m.every((w, k) => words[i + k] && words[i + k].b === w));
+      if (!m) continue;
+      let last = null;
+      for (const w of words.slice(i, i + m.length)) {
+        if (last && last.n === w.n) { last.p[1] = w.e; continue; }      // the same piece of text: one mark over both
+        last = { n: w.n, p: [w.s, w.e] };
+        if (!at.has(w.n)) at.set(w.n, []);
+        at.get(w.n).push(last.p);
       }
-      if (at.length) found.push([n, at]);
+      i += m.length - 1;
     }
   }
-  for (const [n, at] of found) {
+  for (const [n, ps] of at) {
     const t = n.nodeValue, frag = document.createDocumentFragment();
     let end = 0;
-    for (const [a, b] of at) {
+    for (const [a, b] of ps) {
       const mk = document.createElement('mark'); mk.textContent = t.slice(a, b);
       frag.append(t.slice(end, a), mk); end = b;
     }

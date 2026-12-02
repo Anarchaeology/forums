@@ -177,9 +177,9 @@ foreach (var file in Directory.EnumerateFiles(Path.Combine(themeDir, "images"), 
     if (!File.Exists(dest) || new FileInfo(dest).Length != new FileInfo(file).Length) File.Copy(file, dest, true);
 }
 File.WriteAllText(Path.Combine(siteDir, "style.css"), Css, new UTF8Encoding(false));
-// the search page's script, and the one that marks on a thread page what a search found
+// the search page's script, and the one that marks on a thread page what a search found (from this tools folder)
 foreach (string js in new[] { "search.js", "mark.js" })
-    File.Copy(Path.Combine(siteDir, "tools", js), Path.Combine(siteDir, js), true);
+    File.Copy(js, Path.Combine(siteDir, js), true);
 File.WriteAllText(Path.Combine(siteDir, "robots.txt"), Robots, new UTF8Encoding(false));
 File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");
 
