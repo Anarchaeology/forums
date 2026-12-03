@@ -186,17 +186,7 @@ File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");
 // The board list
 {
     var sb = new StringBuilder();
-    // What a link to the archive shows when shared (Discord, Reddit, forums): a description and the gallery's logo
-    const string preview = "Funcom's official Anarchy Online forums from 2001 to 2003, rebuilt from the Wayback Machine the way they looked in 2002.";
-    sb.Append(Header("", "Anarchy Online Bulletin Board", "", "", $"""
-        <meta name="description" content="{preview}">
-        <meta property="og:type" content="website">
-        <meta property="og:title" content="Anarchy Online Bulletin Board archive, 2001-2003">
-        <meta property="og:description" content="{preview}">
-        <meta property="og:image" content="https://anarchaeology.github.io/logo.png">
-        <meta name="twitter:card" content="summary">
-
-        """));
+    sb.Append(Header("", "Anarchy Online Bulletin Board", "", "", Card("Anarchaeology", "Forums", ArchiveSummary)));
     int totalThreads = threads.Count, totalPosts = threads.Sum(t => t.Posts);
     sb.Append($"""
         <table class="welcome"><tr><td colspan="2">
@@ -237,7 +227,7 @@ foreach (var b in boards.Where(b => b.Threads.Count > 0))
     {
         var sb = new StringBuilder();
         string nav = $"<a href=\"../index.html\">Anarchy Online Bulletin Board</a> &gt; {Enc(b.Category)} &gt; {Enc(b.Shown)}";
-        sb.Append(Header("../", $"Anarchy Online Bulletin Board - {b.Shown}", nav, ""));
+        sb.Append(Header("../", $"Anarchy Online Bulletin Board - {b.Shown}", nav, "", Card("Anarchaeology / Forums", b.Shown, b.Description != "" ? b.Description : ArchiveSummary)));
         if (b.Description != "") sb.Append($"<p class=\"small boarddesc\">{Enc(b.Description)}</p>\n");
         string pageNav = PageNav(pages, page, p => $"{b.Slug}{(p > 1 ? "-" + p : "")}.html");
         sb.Append($"<div class=\"pagenav\">{pageNav}</div>\n");
@@ -292,7 +282,7 @@ foreach (var line in ReadLines(threadsPath))
         string nav = $"<a href=\"../index.html\">Anarchy Online Bulletin Board</a> &gt; {Enc(t.Board.Category)} &gt; " +
                      $"<a href=\"../forum/{t.Board.Slug}{(boardPage > 1 ? "-" + boardPage : "")}.html\">{Enc(t.Board.Shown)}</a> &gt; {Enc(t.Title)}";
         sb.Append(Header("../", $"Anarchy Online Bulletin Board - {t.Title}", nav, t.Src switch { "launch" => "From the 2001 launch forum", "prebeta" => "From the 2000 pre-beta board", _ => "" },
-            "<script src=\"../mark.js\" defer></script>\n"));
+            Card("Anarchaeology / Forums", t.Title, ThreadFacts(t)) + "<script src=\"../mark.js\" defer></script>\n"));
         string pageNav = PageNav(t.Pages, page, p => ThreadFile(t.Key, p));
         sb.Append("<table class=\"threadnav\"><tr><td>").Append(t.Pages > 1 ? pageNav : "&nbsp;").Append("</td><td class=\"right small\">")
           .Append(older is null ? "" : $"<img src=\"../images/prev.gif\" alt=\"\"> <a href=\"{older.Key}.html\">Last Thread</a> &nbsp; ")
@@ -362,7 +352,7 @@ foreach (var (member, count) in memberPosts)
     var me = latest[member];
     var sb = new StringBuilder();
     sb.Append(Header("../", $"Anarchy Online Bulletin Board - Profile for {me.Name}",
-        $"<a href=\"../index.html\">Anarchy Online Bulletin Board</a> &gt; Profile for {Enc(me.Name)}", ""));
+        $"<a href=\"../index.html\">Anarchy Online Bulletin Board</a> &gt; Profile for {Enc(me.Name)}", "", Card("Anarchaeology / Forums", $"Profile for {me.Name}", ArchiveSummary)));
     string avatar = Avatar(member);
     sb.Append($"<table class=\"tborder profile\"><tr class=\"thead\"><td colspan=\"2\" class=\"left\">Profile for {Enc(me.Name)}</td></tr>\n")
       .Append($"<tr><td class=\"alt1 left label\">Date Registered</td><td class=\"alt2 left\">{JoinMonth(member)}</td></tr>\n")
@@ -394,7 +384,7 @@ Write("about.html", About());
 // The random button: a page that sends the reader to a random thread. The thread list is in the page itself, so
 // it costs nothing until someone clicks.
 Write("random.html", Header("", "Anarchy Online Bulletin Board - Random thread",
-    "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; Random thread", "") + $"""
+    "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; Random thread", "", Card("Anarchaeology / Forums", "Random thread", ArchiveSummary)) + $"""
     <p id="random-note">Picking a random thread...</p>
     <script>
     const keys = "{string.Join(' ', threads.Select(t => t.Key))}".split(" ");
@@ -404,7 +394,7 @@ Write("random.html", Header("", "Anarchy Online Bulletin Board - Random thread",
 
     """ + Footer(""));
 Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
-    "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; Search", "") + """
+    "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; Search", "", Card("Anarchaeology / Forums", "Search", ArchiveSummary)) + """
     <link href="pagefind/pagefind-ui.css" rel="stylesheet">
     <div id="search" data-post="post"></div>
     <script src="pagefind/pagefind-ui.js"></script>
@@ -580,6 +570,24 @@ static IEnumerable<string> ReadLines(string path)
     while (reader.ReadLine() is { } line) if (line.Length > 0) yield return line;
 }
 
+// The way back to the rest of Anarchaeology, small, above the top buttons, in the forum's own colours (owner, 3 Dec
+// 2026). "Forums" links to the front page except on the front page itself.
+static string SiteLine(string root, string title) =>
+    "<p class=\"site\"><a href=\"/\"><img src=\"/logo.png\" alt=\"\">Anarchaeology</a> / " +
+    (root == "" && title == "Anarchy Online Bulletin Board" ? "Forums" : $"<a href=\"{root}index.html\">Forums</a>") + "</p>";
+
+// What a link shows when shared (Discord, Reddit, forums), mirroring the site's headers (owner, 3 Dec 2026): the small
+// line says where in Anarchaeology it is, the title names the page, the description says what it is (a thread's facts,
+// never its posts' words), with the site's logo.
+static string Card(string site, string title, string desc) =>
+    $"<meta name=\"description\" content=\"{Enc(desc)}\">\n<meta property=\"og:type\" content=\"website\">\n" +
+    $"<meta property=\"og:site_name\" content=\"{Enc(site)}\">\n<meta property=\"og:title\" content=\"{Enc(title)}\">\n" +
+    $"<meta property=\"og:description\" content=\"{Enc(desc)}\">\n<meta property=\"og:image\" content=\"https://anarchaeology.github.io/logo.png\">\n" +
+    "<meta name=\"twitter:card\" content=\"summary\">\n";
+static string ThreadFacts(ThreadInfo t) =>
+    $"Started by {t.Starter} in {t.Board.Shown} on {t.First.Day} {t.First.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}, " +
+    (t.Posts <= 1 ? "no replies" : t.Posts == 2 ? "1 reply" : $"{t.Posts - 1:N0} replies") + ". From Funcom's Anarchy Online forums of 2000\u20132003.";
+
 static string Header(string root, string title, string nav, string badge, string head = "") => $"""
     <!doctype html>
     <html lang="en">
@@ -594,7 +602,7 @@ static string Header(string root, string title, string nav, string badge, string
     <div class="page">
     <table class="top"><tr>
     <td class="logo"><a href="{root}index.html"><img src="{root}images/anarchytheme/logos/aologo.jpg" alt="Anarchy Online Bulletin Board"></a></td>
-    <td class="toplinks"><a href="{root}about.html"><img src="{root}images/top_faq.gif" alt="About this archive" title="About this archive"></a> <a href="{root}search.html"><img src="{root}images/top_search.gif" alt="Search" title="Search"></a> <a href="{root}index.html"><img src="{root}images/top_home.gif" alt="Home" title="Home"></a> <a href="{root}random.html"><img src="{root}images/top_random.png" alt="Random thread" title="Random thread"></a></td>
+    <td class="toplinks">{SiteLine(root, title)}<a href="{root}about.html"><img src="{root}images/top_faq.gif" alt="About this archive" title="About this archive"></a> <a href="{root}search.html"><img src="{root}images/top_search.gif" alt="Search" title="Search"></a> <a href="{root}index.html"><img src="{root}images/top_home.gif" alt="Home" title="Home"></a> <a href="{root}random.html"><img src="{root}images/top_random.png" alt="Random thread" title="Random thread"></a></td>
     </tr></table>
     <div class="content">
     {(nav != "" ? $"<div class=\"navbar\"><img src=\"{root}images/vb_bullet.gif\" alt=\"\"> <b>{nav}</b>{(badge != "" ? $" <span class=\"small badge\">{badge}</span>" : "")}</div>\n" : "")}
@@ -603,8 +611,8 @@ static string Header(string root, string title, string nav, string badge, string
 static string Footer(string root) => $"""
     <p class="small tz">All times are GMT.</p>
     </div>
-    <p class="footer"><b>&lt; <a href="{root}about.html">About this archive</a> - <a href="https://anarchaeology.github.io/">Anarchaeology</a> &gt;</b></p>
-    <p class="footer small">The Anarchy Online forums of 2001-2003, rebuilt from copies saved by the Internet Archive's Wayback Machine.<br>
+    <p class="footer"><b>&lt; <a href="/">Anarchaeology</a> - <a href="{root}about.html">About this archive</a> &gt;</b></p>
+    <p class="footer small">The Anarchy Online forums of 2000-2003, rebuilt from copies saved by the Internet Archive's Wayback Machine.<br>
     Not affiliated with Funcom. Anarchy Online is a trademark of Funcom. The posts are their writers' own.</p>
     </div>
     </body>
@@ -619,7 +627,7 @@ string About()
     string issues = repo != "" ? $"<a href=\"{Enc(repo)}/issues\">open an issue</a>" : "get in touch";
     var missing = boards.Where(b => b.Aug2002 > 0 && CoverageNote(b) != "").Select(b => $"{Enc(b.Name)} ({b.Aug2002:N0})");
     return Header("", "Anarchy Online Bulletin Board - About this archive",
-        "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; About this archive", "") + $"""
+        "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; About this archive", "", Card("Anarchaeology / Forums", "About this archive", ArchiveSummary)) + $"""
         <div class="about">
         <h2>About this archive</h2>
         <p>Funcom ran the official Anarchy Online forums from before the game's launch in June 2001. Years later the old
@@ -660,7 +668,7 @@ string About()
         boards.</li>
         <li>Pages here and there that the Wayback Machine never saved; threads say where.</li>
         <li>Replies written after 2003 to these threads are left out.</li>
-        <li>Pictures and sites. Pictures in posts link to the <a href="https://anarchaeology.github.io/">Anarchaeology</a>
+        <li>Pictures and sites. Pictures in posts link to the <a href="https://anarchaeology.github.io/photos/">Anarchaeology</a>
         gallery when it has them, or else to the Wayback Machine's saved copy; pictures it never saved are left as plain
         text. Links to other sites go to the Wayback Machine as of the post's date, though it didn't save every page.
         Links to the item databases of the time (AODB, Anarchy Mainframe, antiguardians.org, HackersQuest) go to the
@@ -747,6 +755,8 @@ partial class Program
         """;
 
     // The 2002 forum: brown page, gold text, orange links, black-bordered tables, Verdana.
+    // what a shared link to an archive page says when nothing more particular fits (Card)
+    const string ArchiveSummary = "Funcom's official Anarchy Online forums from 2000 to 2003, rebuilt from the Wayback Machine the way they looked in 2002.";
     const string Css = """
         :root { color-scheme: dark; }
         html { -webkit-text-size-adjust: 100%; }
@@ -762,6 +772,10 @@ partial class Program
         .top { width: 100%; border-spacing: 0; }
         .top td { padding: 0; }
         .top .toplinks { text-align: right; vertical-align: bottom; white-space: nowrap; padding: 0 6px 4px 0; }
+        .top .site { margin: 0 0 6px; font-size: 11px; }
+        .top .site a { text-decoration: none; }
+        .top .site a:hover { text-decoration: underline; }
+        .top .site img { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
         .content { padding: 10px; }
         .navbar { margin: 4px 0 10px; }
         .navbar img { vertical-align: middle; }

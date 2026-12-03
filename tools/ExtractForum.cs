@@ -616,7 +616,7 @@ string Image(string src, DateTime? when)
     src = WebUtility.HtmlDecode(src).Trim();
     if (Rx.Smilie.Match(src) is { Success: true } sm) return $"<img src=\"@img/smilies/{sm.Groups[1].Value.ToLowerInvariant()}.gif\" alt=\"\" class=\"smilie\">";
     if (!src.StartsWith("http", StringComparison.OrdinalIgnoreCase) || Rx.ForumHost.IsMatch(src)) return "";   // forum buttons and icons
-    if (gallery.TryGetValue(LooseKey(src), out string? id)) { Count("links: pictures pointed at the gallery"); return $"<a href=\"https://anarchaeology.github.io/#{id}\">[picture]</a>"; }
+    if (gallery.TryGetValue(LooseKey(src), out string? id)) { Count("links: pictures pointed at the gallery"); return $"<a href=\"https://anarchaeology.github.io/photos/#{id}\">[picture]</a>"; }
     if (pictureCopies.TryGetValue(LooseKey(src), out var copy))
     {
         if (copy.Ts == "") { Count("links: pictures never saved (plain text)"); return "[picture not saved]"; }
@@ -657,7 +657,7 @@ string? Link(string href, DateTime? when, string host)
     { Count("links: character pages (now people.anarchy-online.com)"); return $"https://people.anarchy-online.com/character/bio/d/5/name/{bio.Groups[1].Value}"; }
     // GameSpy showed its pictures through a viewer page: asp/image.asp?/interviews/.../4.jpg is interviews/.../4.jpg
     if (gallery.TryGetValue(LooseKey(href), out string? id) || gallery.TryGetValue(LooseKey(Rx.GameSpyViewer.Replace(href, "/")), out id))
-    { Count("links: pictures pointed at the gallery"); return "https://anarchaeology.github.io/#" + id; }
+    { Count("links: pictures pointed at the gallery"); return "https://anarchaeology.github.io/photos/#" + id; }
     if (pictureCopies.TryGetValue(LooseKey(href), out var copy))
     {
         if (copy.Ts == "") { Count("links: pictures never saved (plain text)"); return null; }
