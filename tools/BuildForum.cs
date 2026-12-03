@@ -106,7 +106,7 @@ foreach (var line in ReadLines(threadsPath))
     bool noStart = r.TryGetProperty("noStart", out var ns) && ns.GetBoolean();   // the first message wasn't saved
     var t = new ThreadInfo
     {
-        Key = r.GetProperty("key").GetString()!, Src = r.GetProperty("src").GetString()!, Title = Str(r, "title"),
+        Key = r.GetProperty("key").GetString()!, Src = r.GetProperty("src").GetString()!, Title = Mask(Str(r, "title")),
         Board = boardByName[r.GetProperty("cat").GetString() + "\t" + r.GetProperty("board").GetString()],
         Posts = n, Pages = Math.Max(1, (n + PostsPerPage - 1) / PostsPerPage),
     };
@@ -126,7 +126,7 @@ foreach (var line in ReadLines(threadsPath))
         int rank = t.Src == "archive" ? 2 : 1;
         string member = MemberKey(t.Src, Str(p, "uid"), author);
         if (!latest.TryGetValue(member, out var known) || rank > known.Rank || (rank == known.Rank && d > known.When))
-            latest[member] = (rank, d, Str(p, "ut"), author);
+            latest[member] = (rank, d, Mask(Str(p, "ut")), author);
         string av = Str(p, "av");
         if (avatarFiles.Contains(av) &&
             (!lastAvatar.TryGetValue(member, out var had) || rank > had.Rank || (rank == had.Rank && d > had.When)))
@@ -310,7 +310,7 @@ foreach (var line in ReadLines(threadsPath))
             if (p.TryGetProperty("gap", out var gap))
                 sb.Append($"<tr><td colspan=\"2\" class=\"gap\">{GapText(gap.GetInt32())}</td></tr>\n");
             string alt = i % 2 == 0 ? "alt2" : "alt1";
-            string author = Str(p, "a"), userTitle = Str(p, "ut");
+            string author = Str(p, "a"), userTitle = Mask(Str(p, "ut"));
             string member = MemberKey(t.Src, Str(p, "uid"), author);
             string reg = JoinMonth(member), pc = memberPosts[member].ToString(en), avatar = Avatar(member);
             string anchor = p.TryGetProperty("pid", out var pid) ? $" id=\"post{pid.GetInt64()}\"" : "";
@@ -323,14 +323,14 @@ foreach (var line in ReadLines(threadsPath))
               .Append(avatar != "" ? $"<br><img class=\"avatar\" src=\"../images/avatars/{avatar}\" alt=\"\">" : "")
               .Append(reg != "" || pc != "" ? $"<p class=\"small userinfo\" data-pagefind-ignore>{(reg != "" ? $"Registered: {Enc(reg)}<br>" : "")}{(pc != "" ? $"Posts: {Enc(pc)}" : "")}</p>" : "")
               .Append($"</td><td class=\"{alt} body\">");
-            string title = Str(p, "t");
+            string title = Mask(Str(p, "t"));
             int icon = p.TryGetProperty("ic", out var ic) ? ic.GetInt32() : 0;
             if (title != "" || icon > 0)
                 sb.Append("<div class=\"small posttitle\">").Append(icon > 0 ? $"<img src=\"../images/icons/icon{icon}.gif\" alt=\"\"> " : "").Append(title != "" ? $"<b>{Enc(title)}</b>" : "").Append("</div>");
-            string body = Resolve(Str(p, "h"));
+            string body = MaskHtml(Resolve(Str(p, "h")));
             sb.Append("<div class=\"message\">").Append(body != "" ? body : "<i class=\"small\">(This post is empty in the saved copy.)</i>").Append("</div>");
             string sig = Str(p, "sig");
-            if (sig != "") sb.Append("<div class=\"sig\">__________________<br>").Append(Resolve(sig)).Append("</div>");
+            if (sig != "") sb.Append("<div class=\"sig\">__________________<br>").Append(MaskHtml(Resolve(sig))).Append("</div>");
             string edit = Str(p, "edit");
             if (edit != "" && edit.Split('|') is [var by, var at])
                 sb.Append($"<p class=\"small edited\"><i>Last edited by {Enc(by)} on {LongDate(DateTime.Parse(at, en))} at {DateTime.Parse(at, en):HH:mm}</i></p>");
@@ -535,6 +535,32 @@ static string Typed(string s)
         ? string.Concat(s.Select(c => c is >= '\u0080' and <= '\u009f' ? Windows[c - 0x80] : c)) : s;
 }
 
+// Personal e-mail addresses are masked (owner, 3 Dec 2026, as on the Timeline's forum); Funcom's own stay. In text and
+// titles an address becomes "[e-mail address removed]", inside a link's or picture's address just "removed".
+static bool OwnMail(string a)
+{
+    var s = a.ToLowerInvariant().TrimEnd('.');
+    int at = s.IndexOf('@');
+    string who = s[..at], dom = s[(at + 1)..];
+    return OwnDomainRx.IsMatch(dom) || who is "support" or "funcom";
+}
+static string Mask(string t, string with = Program.Masked) =>
+    t.Contains('@') ? EmailRx.Replace(t, m => OwnMail(m.Value) ? m.Value : with) : t;
+// A post's HTML: the text between tags, and in a tag the address of a link or picture and its other attributes
+static string MaskHtml(string h) => !h.Contains('@') ? h
+    : Regex.Replace(h, @"<[^>]*>|[^<]+", m => m.Value[0] == '<' ? MaskTag(m.Value) : Mask(m.Value));
+static string MaskTag(string tag)
+{
+    var sb = new StringBuilder();
+    int last = 0;
+    foreach (Match a in UrlAttrRx.Matches(tag))
+    {
+        sb.Append(Mask(tag[last..a.Index])).Append(a.Groups[1].Value).Append(Mask(a.Groups[2].Value, "removed")).Append(a.Groups[3].Value);
+        last = a.Index + a.Length;
+    }
+    return sb.Append(Mask(tag[last..])).ToString();
+}
+
 // A thread's posts, each once: the Wayback Machine sometimes saved one page under several page numbers, which
 // repeated its posts (and the note about missing pages in front of them).
 static List<JsonElement> UniquePosts(JsonElement thread)
@@ -683,6 +709,11 @@ sealed class ThreadInfo
 
 partial class Program
 {
+    const string Masked = "[e-mail address removed]";
+    static readonly Regex EmailRx = new(@"[\w.+-]+@(?:[\w-]+(?:\.[\w-]+)+|(?:hotmail|yahoo|aol|msn)\b)");   // also "name@aol", written without the .com
+    static readonly Regex OwnDomainRx = new(@"(?:^|\.)(?:funcom\.\w+|anarchy-?online\.com|ageofconan\.com)$");
+    static readonly Regex UrlAttrRx = new(@"(\s(?:href|src)="")([^""]*)("")", RegexOptions.IgnoreCase);
+
     const string Robots = """
         # Anarchy Online forum archive: search engines and AI assistants fetching a page for someone are welcome.
         # Crawlers that collect AI training data are asked to stay out. (Crawlers read the domain's robots.txt, which

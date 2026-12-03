@@ -6,7 +6,9 @@
     .map(m => m.split(/\s+/).map(bare).filter(Boolean)).filter(m => m.length);
   if (!marks.length) return;
   const at = new Map();      // a text node -> the [start, end] pieces to mark in it
-  for (const el of document.querySelectorAll('.message, .sig, .edited, .posttitle, .tf-ptitle, .bigusername, .name')) {
+  const PARTS = '.message, .sig, .edited, .posttitle, .tf-ptitle, .bigusername, .name';
+  for (const el of document.querySelectorAll(PARTS)) {
+    if (el.parentElement && el.parentElement.closest(PARTS)) continue;      // a quote's box inside a post: walked with it
     // the words of the whole post, so a phrase is found across a line break, a link, bold text or a smilie
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), words = [];
     while (walk.nextNode()) for (const m of walk.currentNode.nodeValue.matchAll(/\S+/g)) {

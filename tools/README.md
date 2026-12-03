@@ -29,7 +29,8 @@ made that this one doesn't. The board list is `data\boards.tsv`.
 ## 3. Search index
 
 The search page uses [Pagefind](https://pagefind.app), which indexes the thread pages after the build:
-`npx pagefind@1.3.0 --site ..` writes `pagefind\`. Until it has run, the search page says search isn't available.
+`npx pagefind@1.3.0 --site .. --glob "thread/*.html"` writes `pagefind\` (only the thread pages, so no other copy of the
+site inside the folder gets indexed). Until it has run, the search page says search isn't available.
 
 ## Preview
 
