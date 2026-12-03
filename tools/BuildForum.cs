@@ -544,8 +544,11 @@ static bool OwnMail(string a)
     string who = s[..at], dom = s[(at + 1)..];
     return OwnDomainRx.IsMatch(dom) || who is "support" or "funcom";
 }
+// Not a person's address: a file name ("w32.sircam.worm@mm.html", a virus page), a role-play address in the game's world
+// ("…@eco.omni-tech.com.rk", "…@weekendwarrior.atlantean") or a placeholder ("null@null.null")
+static bool NotAddress(string a) => NotAddressRx.IsMatch(a);
 static string Mask(string t, string with = Program.Masked) =>
-    t.Contains('@') ? EmailRx.Replace(t, m => OwnMail(m.Value) ? m.Value : with) : t;
+    t.Contains('@') ? EmailRx.Replace(t, m => OwnMail(m.Value) || NotAddress(m.Value) ? m.Value : with) : t;
 // A post's HTML: the text between tags, and in a tag the address of a link or picture and its other attributes
 static string MaskHtml(string h) => !h.Contains('@') ? h
     : Regex.Replace(h, @"<[^>]*>|[^<]+", m => m.Value[0] == '<' ? MaskTag(m.Value) : Mask(m.Value));
@@ -712,6 +715,7 @@ partial class Program
     const string Masked = "[e-mail address removed]";
     static readonly Regex EmailRx = new(@"[\w.+-]+@(?:[\w-]+(?:\.[\w-]+)+|(?:hotmail|yahoo|aol|msn)\b)");   // also "name@aol", written without the .com
     static readonly Regex OwnDomainRx = new(@"(?:^|\.)(?:funcom\.\w+|anarchy-?online\.com|ageofconan\.com)$");
+    static readonly Regex NotAddressRx = new(@"\.(?:s?html?|php\d?|aspx?|jsp|cgi|jpe?g|gif|png|bmp|txt|exe|zip|rk|atlantean|null|xxx)$", RegexOptions.IgnoreCase);
     static readonly Regex UrlAttrRx = new(@"(\s(?:href|src)="")([^""]*)("")", RegexOptions.IgnoreCase);
 
     const string Robots = """
