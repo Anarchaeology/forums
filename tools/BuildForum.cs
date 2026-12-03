@@ -116,7 +116,8 @@ foreach (var line in ReadLines(threadsPath))
     {
         var d = DateTime.Parse(p.GetProperty("d").GetString()!, en);
         string author = Str(p, "a");
-        if (i == 0) { t.Starter = author; t.First = d; t.Icon = p.TryGetProperty("ic", out var ic) ? ic.GetInt32() : 0; }
+        if (i == 0) { t.Starter = author; t.First = d; t.Icon = p.TryGetProperty("ic", out var ic) ? ic.GetInt32() : 0;
+                      t.StarterUnknown = noStart || p.TryGetProperty("gap", out _); }
         if (d >= t.Last) { t.Last = d; t.LastAuthor = author; }
         if (!t.Key.StartsWith('l') && p.TryGetProperty("pid", out var pid)) postPage[pid.GetInt64()] = (t.Key, i / PostsPerPage + 1);
         // A member's avatar is theirs, not the post's: the last one recorded goes on all their posts and their profile.
@@ -584,9 +585,15 @@ static string Card(string site, string title, string desc) =>
     $"<meta property=\"og:site_name\" content=\"{Enc(site)}\">\n<meta property=\"og:title\" content=\"{Enc(title)}\">\n" +
     $"<meta property=\"og:description\" content=\"{Enc(desc)}\">\n<meta property=\"og:image\" content=\"https://anarchaeology.github.io/logo.png\">\n" +
     "<meta name=\"twitter:card\" content=\"summary\">\n";
-static string ThreadFacts(ThreadInfo t) =>
-    $"Started by {t.Starter} in {t.Board.Shown} on {t.First.Day} {t.First.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}, " +
-    (t.Posts <= 1 ? "no replies" : t.Posts == 2 ? "1 reply" : $"{t.Posts - 1:N0} replies") + ". From Funcom's Anarchy Online forums of 2000\u20132003.";
+static string ThreadFacts(ThreadInfo t)
+{
+    string date = $"{t.First.Day} {t.First.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}";
+    // A thread whose first message wasn't saved names no starter and no start date (code review, 3 Dec 2026)
+    string facts = t.StarterUnknown
+        ? $"In {t.Board.Shown}, {date}, {(t.Posts == 1 ? "1 post" : $"{t.Posts:N0} posts")} saved"
+        : $"Started by {t.Starter} in {t.Board.Shown} on {date}, " + (t.Posts <= 1 ? "no replies" : t.Posts == 2 ? "1 reply" : $"{t.Posts - 1:N0} replies");
+    return facts + ". From Funcom's Anarchy Online forums of 2000\u20132003.";
+}
 
 static string Header(string root, string title, string nav, string badge, string head = "") => $"""
     <!doctype html>
@@ -715,6 +722,7 @@ sealed class ThreadInfo
     public string Key = "", Src = "", Title = "", Starter = "", LastAuthor = "";
     public Board Board = null!;
     public int Posts, Pages, Icon;
+    public bool StarterUnknown;   // the first message (or the whole first page) wasn't saved: Starter and First are the first saved post's
     public DateTime First, Last;
 }
 
@@ -754,9 +762,9 @@ partial class Program
 
         """;
 
-    // The 2002 forum: brown page, gold text, orange links, black-bordered tables, Verdana.
     // what a shared link to an archive page says when nothing more particular fits (Card)
     const string ArchiveSummary = "Funcom's official Anarchy Online forums from 2000 to 2003, rebuilt from the Wayback Machine the way they looked in 2002.";
+    // The 2002 forum: brown page, gold text, orange links, black-bordered tables, Verdana.
     const string Css = """
         :root { color-scheme: dark; }
         html { -webkit-text-size-adjust: 100%; }
