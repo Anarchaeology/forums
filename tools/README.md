@@ -51,6 +51,8 @@ turned their Windows-1252 letters and punctuation into replacement characters (o
 apostrophes); each was restored from the saved copy's own bytes. Build now shows a replacement character as it is.
 
 The 2000 pre-beta board (Before the Beta, added November 2026) came from 267 saved pages of
-www.anarchy-online.com/community/bulletinboard/, kept in `ao_forum_harvest\prebeta\`.
+www.anarchy-online.com/community/bulletinboard/, kept in `ao_forum_harvest\prebeta\`. `python -I make_prebeta_plan.py OUTFOLDER`
+listed them and wrote the download plan, fetched with `HarvestWayback.cs` (in the Timeline's repository,
+Anarchaeology/timeline).
 `python -I ExtractPrebeta.py PREBETAFOLDER IN.jsonl.gz OUT.jsonl.gz` reads them and writes the threads file with the
 pre-beta threads added at the end (replacing any it already had). Recover reads them back like the rest.
