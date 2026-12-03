@@ -109,6 +109,7 @@ foreach (var line in ReadLines(threadsPath))
         Key = r.GetProperty("key").GetString()!, Src = r.GetProperty("src").GetString()!, Title = Mask(Str(r, "title")),
         Board = boardByName[r.GetProperty("cat").GetString() + "\t" + r.GetProperty("board").GetString()],
         Posts = n, Pages = Math.Max(1, (n + PostsPerPage - 1) / PostsPerPage),
+        PartlySaved = r.GetProperty("later").GetInt32() > 0 || r.GetProperty("gapAfter").GetInt32() > 0,
     };
     if (t.Title == "") t.Title = "(no title)";
     int i = 0;
@@ -118,6 +119,7 @@ foreach (var line in ReadLines(threadsPath))
         string author = Str(p, "a");
         if (i == 0) { t.Starter = author; t.First = d; t.Icon = p.TryGetProperty("ic", out var ic) ? ic.GetInt32() : 0;
                       t.StarterUnknown = noStart || p.TryGetProperty("gap", out _); }
+        if (p.TryGetProperty("gap", out _)) t.PartlySaved = true;
         if (d >= t.Last) { t.Last = d; t.LastAuthor = author; }
         if (!t.Key.StartsWith('l') && p.TryGetProperty("pid", out var pid)) postPage[pid.GetInt64()] = (t.Key, i / PostsPerPage + 1);
         // A member's avatar is theirs, not the post's: the last one recorded goes on all their posts and their profile.
@@ -590,10 +592,13 @@ static string ThreadFacts(ThreadInfo t)
     string date = $"{t.First.Day} {t.First.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}";
     // A thread whose first message wasn't saved names no starter and no start date (code review, 3 Dec 2026)
     string facts = t.StarterUnknown
-        ? $"In {t.Board.Shown}, {date}, {(t.Posts == 1 ? "1 post" : $"{t.Posts:N0} posts")} saved"
-        : $"Started by {t.Starter} in {t.Board.Shown} on {date}, " + (t.Posts <= 1 ? "no replies" : t.Posts == 2 ? "1 reply" : $"{t.Posts - 1:N0} replies");
+        ? $"In {t.Board.Shown}, {date}, {Saved(t.Posts)}"
+        // a thread not saved whole says how many posts were saved, not a reply count (owner, 3 Dec 2026)
+        : $"Started by {t.Starter} in {t.Board.Shown} on {date}, " + (t.PartlySaved ? Saved(t.Posts) :
+            t.Posts <= 1 ? "no replies" : t.Posts == 2 ? "1 reply" : $"{t.Posts - 1:N0} replies");
     return facts + ". From Funcom's Anarchy Online forums of 2000\u20132003.";
 }
+static string Saved(int posts) => (posts == 1 ? "1 post" : $"{posts:N0} posts") + " saved";
 
 static string Header(string root, string title, string nav, string badge, string head = "") => $"""
     <!doctype html>
@@ -722,7 +727,7 @@ sealed class ThreadInfo
     public string Key = "", Src = "", Title = "", Starter = "", LastAuthor = "";
     public Board Board = null!;
     public int Posts, Pages, Icon;
-    public bool StarterUnknown;   // the first message (or the whole first page) wasn't saved: Starter and First are the first saved post's
+    public bool StarterUnknown, PartlySaved;   // PartlySaved: pages lost or replies after 2003 left out, so Posts isn't the thread's own count   // the first message (or the whole first page) wasn't saved: Starter and First are the first saved post's
     public DateTime First, Last;
 }
 
