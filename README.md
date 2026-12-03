@@ -1,8 +1,8 @@
-# Anarchy Online Bulletin Board archive, 2001-2003
+# Anarchy Online Bulletin Board archive, 2000-2003
 
-A read-only rebuild of Funcom's official Anarchy Online forums from the game's first years, from the beta in May 2001
-to the end of 2003, shown the way the forum looked in 2002. Published at https://anarchaeology.github.io/forums/,
-alongside the [Anarchaeology](https://anarchaeology.github.io/) screenshot gallery.
+A read-only rebuild of Funcom's official Anarchy Online forums from the game's first years, from before the beta in
+2000, through the beta in May 2001 and on to the end of 2003, shown the way the forum looked in 2002. Published at
+https://anarchaeology.github.io/forums/, one section of [Anarchaeology](https://anarchaeology.github.io/).
 
 Everything comes from copies the Internet Archive's [Wayback Machine](https://web.archive.org/) saved:
 
