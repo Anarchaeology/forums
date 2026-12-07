@@ -10,7 +10,9 @@ start from `data/threads.csv` rather than the pages.
 `data/threads.csv` lists every thread, one row each, oldest first. It is published with the site, so it can be read
 without a clone in one request: https://anarchaeology.github.io/forums/data/threads.csv (about 8 MB, most of it the saved copies' addresses). It is UTF-8,
 with quoted fields that hold commas and quotes; read it with a CSV parser (Python's `csv`, pandas), not by splitting
-lines on commas. The build writes it (`tools/BuildForum.cs`).
+lines on commas. Titles and names are as their writers typed them, and some begin with `=`, `+`, `-` or `@`
+("-Zagadka-"): a spreadsheet that opens the file directly reads those as formulas, so import the columns as text.
+The build writes it (`tools/BuildForum.cs`).
 
 The site's search page and its random-thread button need scripts (the search runs [Pagefind](https://pagefind.app)
 in the browser), so an agent that fetches pages can't use them. Filter the list instead, then fetch only the threads

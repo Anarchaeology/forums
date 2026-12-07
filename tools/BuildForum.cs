@@ -6,7 +6,7 @@
 //   thread/<key>.html      threads, 20 posts a page (<key>-2.html, ...); launch-forum threads are l<id>
 //   member/<id>.html       each member's profile, with the threads they started (<id> is their forum number)
 //   about.html, search.html, search.js, mark.js, random.html, 404.html, style.css, robots.txt, images/ (the 2002 theme images, from THEMEFOLDER)
-//   data/threads.csv       every thread, one row each, for agents and spreadsheets (columns in AGENTS.md)
+//   data/threads.csv       every thread, one row each, for agents and other tools (columns in AGENTS.md)
 // With --repo, every page's footer links the repository.
 // Pages left from an earlier build that this build no longer makes are removed (in forum/, thread/ and member/ only).
 //
@@ -27,7 +27,10 @@ using System.Text.RegularExpressions;
 
 if (args.Length < 3) { Console.Error.WriteLine("Usage: dotnet run BuildForum.cs -- THREADS.jsonl.gz THEMEFOLDER SITEFOLDER [--repo URL]"); return 2; }
 string threadsPath = args[0], themeDir = args[1], siteDir = args[2];
-string repo = args.SkipWhile(a => a != "--repo").Skip(1).FirstOrDefault() ?? "";
+// The repository's address, without a trailing / or .git: its last part is also the site's folder (/forums/)
+string repo = Regex.Replace((args.SkipWhile(a => a != "--repo").Skip(1).FirstOrDefault() ?? "").TrimEnd('/'), @"\.git$", "");
+if (repo == "") Console.Error.WriteLine("warning: no --repo, so the footers have no GitHub link and data/threads.csv's addresses are relative");
+string siteName = repo != "" ? repo.Split('/')[^1] : "";
 RepoUrl = repo;
 const int PostsPerPage = 20, ThreadsPerPage = 50;
 var en = CultureInfo.InvariantCulture;
@@ -113,7 +116,7 @@ foreach (var line in ReadLines(threadsPath))
         Board = boardByName[r.GetProperty("cat").GetString() + "\t" + r.GetProperty("board").GetString()],
         Posts = n, Pages = Math.Max(1, (n + PostsPerPage - 1) / PostsPerPage),
         PartlySaved = r.GetProperty("later").GetInt32() > 0 || r.GetProperty("gapAfter").GetInt32() > 0,
-        SavedCopy = Str(r, "saved"), Later = r.GetProperty("later").GetInt32(),
+        SavedCopy = r.TryGetProperty("saved", out var sv) ? sv.GetString() ?? "" : "", Later = r.GetProperty("later").GetInt32(),
         Missing = noStart || r.GetProperty("gapAfter").GetInt32() > 0 || (r.TryGetProperty("unsaved", out var un) && un.GetInt32() > 0),
     };
     if (t.Title == "") t.Title = "(no title)";
@@ -276,7 +279,7 @@ foreach (var line in ReadLines(threadsPath))
     if (!threadByKey.TryGetValue(r.GetProperty("key").GetString()!, out var t)) continue;   // saved twice
     var posts = UniquePosts(r);
     int later = r.GetProperty("later").GetInt32(), gapAfter = r.GetProperty("gapAfter").GetInt32();
-    string saved = r.TryGetProperty("saved", out var sv) ? sv.GetString() ?? "" : "";
+    string saved = t.SavedCopy;   // as it is: an address, so no Typed() remapping
     // The pre-beta board: messages its pages name whose text wasn't saved, and a first message that wasn't
     int unsaved = r.TryGetProperty("unsaved", out var us) ? us.GetInt32() : 0;
     bool firstLost = r.TryGetProperty("noStart", out var fl) && fl.GetBoolean();
@@ -412,7 +415,7 @@ Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
 // The page GitHub Pages shows for an address that doesn't exist: the forum's own 2002 error message ("vBulletin
 // Message"). It can be served at any depth, so its links start from the site's path (/forums/ for the forums repo).
 {
-    string site = repo != "" ? "/" + repo.TrimEnd('/').Split('/')[^1] + "/" : "/";
+    string site = siteName != "" ? "/" + siteName + "/" : "/";
     string webmaster = repo != "" ? $"<a href=\"{Enc(repo)}/issues\">webmaster</a>" : "webmaster";
     Write("404.html", Header(site, "Anarchy Online Bulletin Board",
         $"<a href=\"{site}index.html\">Anarchy Online Bulletin Board</a>", "") + $"""
@@ -422,11 +425,11 @@ Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
         """ + Footer(site));
 }
 
-// Every thread in one file, for agents and spreadsheets (the search page needs scripts): one row per thread, oldest
+// Every thread in one file, for agents and other tools (the search page needs scripts): one row per thread, oldest
 // first, linked from About this archive and llms.txt. Sorted by date and number, not by the board lists' order, so
 // threads whose last posts share a minute don't swap places between builds. AGENTS.md explains the columns.
 {
-    string siteUrl = repo != "" ? "https://anarchaeology.github.io/" + repo.TrimEnd('/').Split('/')[^1] + "/" : "";
+    string siteUrl = siteName != "" ? "https://anarchaeology.github.io/" + siteName + "/" : "";
     var csv = new StringBuilder("thread,url,category,board,title,starter,first_post,last_post,last_poster,posts,missing,later_replies,source,saved_copy\n");
     foreach (var t in threads.OrderBy(t => t.First).ThenBy(t => t.Key.Length).ThenBy(t => t.Key, StringComparer.Ordinal))
         csv.AppendJoin(',', new[] {
@@ -723,7 +726,7 @@ string About()
         <li>Funcom's archive put runs of underscores in front of many names ("_____________Garnock"); they're shown
         without, as the forum showed them.</li>
         <li>Every thread is listed in one file, <a href="data/threads.csv">threads.csv</a>, with its board, title,
-        starter, dates, number of posts and saved copy, for searching or counting in a spreadsheet.</li>
+        starter, dates, number of posts and saved copy, for searching or counting them.</li>
         </ul>
 
         <h3>Removal</h3>
