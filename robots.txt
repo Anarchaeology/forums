@@ -1,6 +1,6 @@
 # Anarchy Online forum archive: search engines and AI assistants fetching a page for someone are welcome.
 # Crawlers that collect AI training data are asked to stay out. (Crawlers read the domain's robots.txt, which
-# the Anarchaeology gallery repository serves; this copy matches it.)
+# the anarchaeology.github.io repository serves; this copy matches it.)
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: anthropic-ai

@@ -197,7 +197,7 @@ File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");
 // The board list
 {
     var sb = new StringBuilder();
-    sb.Append(Header("", "Anarchy Online Bulletin Board", "", "", Card("Anarchaeology", "Forums", ArchiveSummary)));
+    sb.Append(Header("", "Anarchy Online Bulletin Board", "", "", Card("Anarchaeology", "Forums", ArchiveSummary) + AgentsLink()));
     int totalThreads = threads.Count, totalPosts = threads.Sum(t => t.Posts);
     sb.Append($"""
         <table class="welcome"><tr><td colspan="2">
@@ -610,6 +610,11 @@ static string Card(string site, string title, string desc) =>
     $"<meta property=\"og:site_name\" content=\"{Enc(site)}\">\n<meta property=\"og:title\" content=\"{Enc(title)}\">\n" +
     $"<meta property=\"og:description\" content=\"{Enc(desc)}\">\n<meta property=\"og:image\" content=\"https://anarchaeology.github.io/logo.png\">\n" +
     "<meta name=\"twitter:card\" content=\"summary\">\n";
+// Points AI agents to llms.txt from the head, the way Photos, Theory and Timeline do: on the board list and About this
+// archive only, not on every board, thread and member page. The owner's final decision (7 Dec 2026): don't suggest
+// adding it to the other pages.
+static string AgentsLink() =>
+    "<link rel=\"alternate\" type=\"text/plain\" href=\"llms.txt\" title=\"For AI agents: where the data is\">\n";
 static string ThreadFacts(ThreadInfo t)
 {
     string date = $"{t.First.Day} {t.First.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}";
@@ -662,7 +667,7 @@ string About()
     string issues = repo != "" ? $"<a href=\"{Enc(repo)}/issues\">open an issue</a>" : "get in touch";
     var missing = boards.Where(b => b.Aug2002 > 0 && CoverageNote(b) != "").Select(b => $"{Enc(b.Name)} ({b.Aug2002:N0})");
     return Header("", "Anarchy Online Bulletin Board - About this archive",
-        "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; About this archive", "", Card("Anarchaeology / Forums", "About this archive", ArchiveSummary)) + $"""
+        "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; About this archive", "", Card("Anarchaeology / Forums", "About this archive", ArchiveSummary) + AgentsLink()) + $"""
         <div class="about">
         <h2>About this archive</h2>
         <p>Funcom ran the official Anarchy Online forums from before the game's launch in June 2001. Years later the old
@@ -771,7 +776,7 @@ partial class Program
     const string Robots = """
         # Anarchy Online forum archive: search engines and AI assistants fetching a page for someone are welcome.
         # Crawlers that collect AI training data are asked to stay out. (Crawlers read the domain's robots.txt, which
-        # the Anarchaeology gallery repository serves; this copy matches it.)
+        # the anarchaeology.github.io repository serves; this copy matches it.)
         User-agent: GPTBot
         User-agent: ClaudeBot
         User-agent: anthropic-ai
