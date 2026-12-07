@@ -6,6 +6,8 @@
 //   thread/<key>.html      threads, 20 posts a page (<key>-2.html, ...); launch-forum threads are l<id>
 //   member/<id>.html       each member's profile, with the threads they started (<id> is their forum number)
 //   about.html, search.html, search.js, mark.js, random.html, 404.html, style.css, robots.txt, images/ (the 2002 theme images, from THEMEFOLDER)
+//   data/threads.csv       every thread, one row each, for agents and spreadsheets (columns in AGENTS.md)
+// With --repo, every page's footer links the repository.
 // Pages left from an earlier build that this build no longer makes are removed (in forum/, thread/ and member/ only).
 //
 // Needs the .NET 10 SDK. Run from this tools folder:
@@ -111,6 +113,8 @@ foreach (var line in ReadLines(threadsPath))
         Board = boardByName[r.GetProperty("cat").GetString() + "\t" + r.GetProperty("board").GetString()],
         Posts = n, Pages = Math.Max(1, (n + PostsPerPage - 1) / PostsPerPage),
         PartlySaved = r.GetProperty("later").GetInt32() > 0 || r.GetProperty("gapAfter").GetInt32() > 0,
+        SavedCopy = Str(r, "saved"), Later = r.GetProperty("later").GetInt32(),
+        Missing = noStart || r.GetProperty("gapAfter").GetInt32() > 0 || (r.TryGetProperty("unsaved", out var un) && un.GetInt32() > 0),
     };
     if (t.Title == "") t.Title = "(no title)";
     int i = 0;
@@ -120,7 +124,7 @@ foreach (var line in ReadLines(threadsPath))
         string author = Str(p, "a");
         if (i == 0) { t.Starter = author; t.First = d; t.Icon = p.TryGetProperty("ic", out var ic) ? ic.GetInt32() : 0;
                       t.StarterUnknown = noStart || p.TryGetProperty("gap", out _); }
-        if (p.TryGetProperty("gap", out _)) t.PartlySaved = true;
+        if (p.TryGetProperty("gap", out _)) t.PartlySaved = t.Missing = true;
         if (d >= t.Last) { t.Last = d; t.LastAuthor = author; }
         if (!t.Key.StartsWith('l') && p.TryGetProperty("pid", out var pid)) postPage[pid.GetInt64()] = (t.Key, i / PostsPerPage + 1);
         // A member's avatar is theirs, not the post's: the last one recorded goes on all their posts and their profile.
@@ -418,6 +422,20 @@ Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
         """ + Footer(site));
 }
 
+// Every thread in one file, for agents and spreadsheets (the search page needs scripts): one row per thread, oldest
+// first, linked from About this archive and llms.txt. Sorted by date and number, not by the board lists' order, so
+// threads whose last posts share a minute don't swap places between builds. AGENTS.md explains the columns.
+{
+    string siteUrl = repo != "" ? "https://anarchaeology.github.io/" + repo.TrimEnd('/').Split('/')[^1] + "/" : "";
+    var csv = new StringBuilder("thread,url,category,board,title,starter,first_post,last_post,last_poster,posts,missing,later_replies,source,saved_copy\n");
+    foreach (var t in threads.OrderBy(t => t.First).ThenBy(t => t.Key.Length).ThenBy(t => t.Key, StringComparer.Ordinal))
+        csv.AppendJoin(',', new[] {
+            t.Key, $"{siteUrl}thread/{t.Key}.html", t.Board.Category, t.Board.Shown, t.Title, t.StarterUnknown ? "" : t.Starter,
+            t.First.ToString("yyyy-MM-dd HH:mm", en), t.Last.ToString("yyyy-MM-dd HH:mm", en), t.LastAuthor,
+            t.Posts.ToString(en), t.Missing ? "yes" : "no", t.Later.ToString(en), t.Src, t.SavedCopy }.Select(CsvField)).Append('\n');
+    Write("data/threads.csv", csv.ToString());
+}
+
 // Remove pages from earlier builds that weren't written this time
 int removed = 0;
 foreach (string dir in new[] { "forum", "thread", "member" })
@@ -567,6 +585,7 @@ static List<JsonElement> UniquePosts(JsonElement thread)
         .Where(p => !p.TryGetProperty("pid", out var pid) || seen.Add(pid.GetInt64())).ToList();
 }
 static string Enc(string s) => WebUtility.HtmlEncode(s);
+static string CsvField(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
 static IEnumerable<string> ReadLines(string path)
 {
@@ -703,6 +722,8 @@ string About()
         they started.</li>
         <li>Funcom's archive put runs of underscores in front of many names ("_____________Garnock"); they're shown
         without, as the forum showed them.</li>
+        <li>Every thread is listed in one file, <a href="data/threads.csv">threads.csv</a>, with its board, title,
+        starter, dates, number of posts and saved copy, for searching or counting in a spreadsheet.</li>
         </ul>
 
         <h3>Removal</h3>
@@ -728,6 +749,9 @@ sealed class ThreadInfo
     public string Key = "", Src = "", Title = "", Starter = "", LastAuthor = "";
     public Board Board = null!;
     public int Posts, Pages, Icon;
+    public string SavedCopy = "";   // the Wayback Machine copy it was rebuilt from
+    public int Later;               // replies after 2003, left out
+    public bool Missing;            // a page, the first message or (pre-beta) a named message wasn't saved
     public bool StarterUnknown, PartlySaved;   // PartlySaved: pages lost or replies after 2003 left out, so Posts isn't the thread's own count   // the first message (or the whole first page) wasn't saved: Starter and First are the first saved post's
     public DateTime First, Last;
 }

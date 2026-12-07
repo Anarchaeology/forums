@@ -1,0 +1,23 @@
+# Anarchaeology Forums
+
+> Funcom's official Anarchy Online forums from before the beta in 2000 to the end of 2003, rebuilt from copies the
+> Wayback Machine saved: about 24,400 threads and 287,000 posts, shown the way the forum looked in 2002.
+
+To find threads, read the thread list below, one request, and filter it by title, board, starter or date; then fetch
+only the threads you need. The site's search page and random-thread button need scripts, and the site is hosted on
+GitHub Pages, which answers many requests in a short time with "429 Rate limit exceeded". The list is UTF-8 CSV with
+quoted fields; read it with a CSV parser. Thread pages are plain HTML, 20 posts a page: `thread/<number>.html`, then
+`thread/<number>-2.html` and so on. Times are GMT.
+
+## Data
+
+- [Every thread](https://anarchaeology.github.io/forums/data/threads.csv): one row per thread, oldest first, with its board, title, starter, first and last post, how many posts were saved, whether parts are missing, its page and the saved copy it was rebuilt from (CSV, 8 MB)
+
+## Pages
+
+- [The board list](https://anarchaeology.github.io/forums/index.html): every board by category, with its number of threads and posts
+- [About this archive](https://anarchaeology.github.io/forums/about.html): where the threads come from, how the boards are arranged and what didn't survive
+
+## Optional
+
+- [A guide to the data and the addresses, and the source code](https://raw.githubusercontent.com/Anarchaeology/forums/main/AGENTS.md)

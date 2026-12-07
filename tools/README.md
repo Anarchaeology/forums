@@ -23,8 +23,14 @@ dotnet run BuildForum.cs -- "PATH\TO\threads.jsonl.gz" .. .. --repo "https://git
 
 The second argument is the folder holding the theme images (`images\`), which is the repository itself. Writes
 `index.html`, `forum\`, `thread\`, `member\`, `about.html`, `search.html`, `search.js`, `mark.js`, `random.html`, `404.html`, `style.css`,
-`robots.txt` and `images\` into the repository root, and removes thread, board and member pages an earlier build
-made that this one doesn't. The board list is `data\boards.tsv`.
+`robots.txt`, `images\` and `data\threads.csv` (every thread, one row each) into the repository root, and removes
+thread, board and member pages an earlier build made that this one doesn't. The board list is this folder's
+`data\boards.tsv`.
+
+A full rebuild doesn't match the published site exactly: threads whose last posts fall in the same minute can swap
+places on the board lists. When a change touches only some files, build into another folder (the third argument)
+and copy across just those files. When it changes one line on every page, change the pages as text and the builder
+to match, then check that the diff holds nothing else.
 
 ## 3. Search index
 
@@ -34,7 +40,8 @@ site inside the folder gets indexed). Until it has run, the search page says sea
 
 ## Preview
 
-`node PATH\TO\anarchaeology.github.io\tools\scripts\serve-mount.js .. 8776` and open http://localhost:8776.
+`node PATH\TO\anarchaeology-photos\tools\scripts\serve-mount.js .. 8776` (the gallery repository's script) and open
+http://localhost:8776. To see it with the rest of the site, mount it under `/forums/` as `AGENTS.md` describes.
 
 ## How the threads were first gathered
 

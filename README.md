@@ -17,6 +17,11 @@ The posts are their writers' own. If you wrote something here and want it taken 
 
 Not affiliated with Funcom. Anarchy Online is a trademark of Funcom.
 
+## For AI agents
+
+[AGENTS.md](AGENTS.md) explains the site's addresses, the thread list `data/threads.csv` and the code.
+[llms.txt](llms.txt), served at `/forums/llms.txt`, points agents to the thread list.
+
 ## How it's built
 
 `tools/` holds the two programs that turn the saved pages into this site, and the data files that place every
