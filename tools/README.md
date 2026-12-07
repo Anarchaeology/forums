@@ -25,7 +25,7 @@ The second argument is the folder holding the theme images (`images\`), which is
 `index.html`, `forum\`, `thread\`, `member\`, `about.html`, `search.html`, `search.js`, `mark.js`, `random.html`, `404.html`, `style.css`,
 `robots.txt`, `images\` and `data\threads.csv` (every thread, one row each) into the repository root, and removes
 thread, board and member pages an earlier build made that this one doesn't. The board list is this folder's
-`data\boards.tsv`.
+`data\boards.tsv`. `llms.txt` isn't written by the build; it's kept by hand in the repository root.
 
 A full rebuild doesn't match the published site exactly: threads whose last posts fall in the same minute can swap
 places on the board lists. When a change touches only some files, build into another folder (the third argument)

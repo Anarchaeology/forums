@@ -197,7 +197,7 @@ File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");
 // The board list
 {
     var sb = new StringBuilder();
-    sb.Append(Header("", "Anarchy Online Bulletin Board", "", "", Card("Anarchaeology", "Forums", ArchiveSummary) + AgentsLink("")));
+    sb.Append(Header("", "Anarchy Online Bulletin Board", "", "", Card("Anarchaeology", "Forums", ArchiveSummary) + AgentsLink()));
     int totalThreads = threads.Count, totalPosts = threads.Sum(t => t.Posts);
     sb.Append($"""
         <table class="welcome"><tr><td colspan="2">
@@ -613,8 +613,8 @@ static string Card(string site, string title, string desc) =>
 // Points AI agents to llms.txt from the head, the way Photos, Theory and Timeline do: on the board list and About this
 // archive only, not on every board, thread and member page. The owner's final decision (7 Dec 2026): don't suggest
 // adding it to the other pages.
-static string AgentsLink(string root) =>
-    $"<link rel=\"alternate\" type=\"text/plain\" href=\"{root}llms.txt\" title=\"For AI agents: where the data is\">\n";
+static string AgentsLink() =>
+    "<link rel=\"alternate\" type=\"text/plain\" href=\"llms.txt\" title=\"For AI agents: where the data is\">\n";
 static string ThreadFacts(ThreadInfo t)
 {
     string date = $"{t.First.Day} {t.First.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}";
@@ -667,7 +667,7 @@ string About()
     string issues = repo != "" ? $"<a href=\"{Enc(repo)}/issues\">open an issue</a>" : "get in touch";
     var missing = boards.Where(b => b.Aug2002 > 0 && CoverageNote(b) != "").Select(b => $"{Enc(b.Name)} ({b.Aug2002:N0})");
     return Header("", "Anarchy Online Bulletin Board - About this archive",
-        "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; About this archive", "", Card("Anarchaeology / Forums", "About this archive", ArchiveSummary) + AgentsLink("")) + $"""
+        "<a href=\"index.html\">Anarchy Online Bulletin Board</a> &gt; About this archive", "", Card("Anarchaeology / Forums", "About this archive", ArchiveSummary) + AgentsLink()) + $"""
         <div class="about">
         <h2>About this archive</h2>
         <p>Funcom ran the official Anarchy Online forums from before the game's launch in June 2001. Years later the old
