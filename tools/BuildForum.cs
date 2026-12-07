@@ -6,6 +6,8 @@
 //   thread/<key>.html      threads, 20 posts a page (<key>-2.html, ...); launch-forum threads are l<id>
 //   member/<id>.html       each member's profile, with the threads they started (<id> is their forum number)
 //   about.html, search.html, search.js, mark.js, random.html, 404.html, style.css, robots.txt, images/ (the 2002 theme images, from THEMEFOLDER)
+//   data/threads.csv       every thread, one row each, for agents and other tools (columns in AGENTS.md)
+// With --repo, every page's footer links the repository.
 // Pages left from an earlier build that this build no longer makes are removed (in forum/, thread/ and member/ only).
 //
 // Needs the .NET 10 SDK. Run from this tools folder:
@@ -25,7 +27,11 @@ using System.Text.RegularExpressions;
 
 if (args.Length < 3) { Console.Error.WriteLine("Usage: dotnet run BuildForum.cs -- THREADS.jsonl.gz THEMEFOLDER SITEFOLDER [--repo URL]"); return 2; }
 string threadsPath = args[0], themeDir = args[1], siteDir = args[2];
-string repo = args.SkipWhile(a => a != "--repo").Skip(1).FirstOrDefault() ?? "";
+// The repository's address, without a trailing / or .git: its last part is also the site's folder (/forums/)
+string repo = Regex.Replace((args.SkipWhile(a => a != "--repo").Skip(1).FirstOrDefault() ?? "").TrimEnd('/'), @"\.git$", "");
+if (repo == "") Console.Error.WriteLine("warning: no --repo, so the footers have no GitHub link and data/threads.csv's addresses are relative");
+string siteName = repo != "" ? repo.Split('/')[^1] : "";
+RepoUrl = repo;
 const int PostsPerPage = 20, ThreadsPerPage = 50;
 var en = CultureInfo.InvariantCulture;
 
@@ -110,6 +116,8 @@ foreach (var line in ReadLines(threadsPath))
         Board = boardByName[r.GetProperty("cat").GetString() + "\t" + r.GetProperty("board").GetString()],
         Posts = n, Pages = Math.Max(1, (n + PostsPerPage - 1) / PostsPerPage),
         PartlySaved = r.GetProperty("later").GetInt32() > 0 || r.GetProperty("gapAfter").GetInt32() > 0,
+        SavedCopy = r.TryGetProperty("saved", out var sv) ? sv.GetString() ?? "" : "", Later = r.GetProperty("later").GetInt32(),
+        Missing = noStart || r.GetProperty("gapAfter").GetInt32() > 0 || (r.TryGetProperty("unsaved", out var un) && un.GetInt32() > 0),
     };
     if (t.Title == "") t.Title = "(no title)";
     int i = 0;
@@ -119,7 +127,7 @@ foreach (var line in ReadLines(threadsPath))
         string author = Str(p, "a");
         if (i == 0) { t.Starter = author; t.First = d; t.Icon = p.TryGetProperty("ic", out var ic) ? ic.GetInt32() : 0;
                       t.StarterUnknown = noStart || p.TryGetProperty("gap", out _); }
-        if (p.TryGetProperty("gap", out _)) t.PartlySaved = true;
+        if (p.TryGetProperty("gap", out _)) t.PartlySaved = t.Missing = true;
         if (d >= t.Last) { t.Last = d; t.LastAuthor = author; }
         if (!t.Key.StartsWith('l') && p.TryGetProperty("pid", out var pid)) postPage[pid.GetInt64()] = (t.Key, i / PostsPerPage + 1);
         // A member's avatar is theirs, not the post's: the last one recorded goes on all their posts and their profile.
@@ -271,7 +279,7 @@ foreach (var line in ReadLines(threadsPath))
     if (!threadByKey.TryGetValue(r.GetProperty("key").GetString()!, out var t)) continue;   // saved twice
     var posts = UniquePosts(r);
     int later = r.GetProperty("later").GetInt32(), gapAfter = r.GetProperty("gapAfter").GetInt32();
-    string saved = r.TryGetProperty("saved", out var sv) ? sv.GetString() ?? "" : "";
+    string saved = t.SavedCopy;   // as it is: an address, so no Typed() remapping
     // The pre-beta board: messages its pages name whose text wasn't saved, and a first message that wasn't
     int unsaved = r.TryGetProperty("unsaved", out var us) ? us.GetInt32() : 0;
     bool firstLost = r.TryGetProperty("noStart", out var fl) && fl.GetBoolean();
@@ -407,7 +415,7 @@ Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
 // The page GitHub Pages shows for an address that doesn't exist: the forum's own 2002 error message ("vBulletin
 // Message"). It can be served at any depth, so its links start from the site's path (/forums/ for the forums repo).
 {
-    string site = repo != "" ? "/" + repo.TrimEnd('/').Split('/')[^1] + "/" : "/";
+    string site = siteName != "" ? "/" + siteName + "/" : "/";
     string webmaster = repo != "" ? $"<a href=\"{Enc(repo)}/issues\">webmaster</a>" : "webmaster";
     Write("404.html", Header(site, "Anarchy Online Bulletin Board",
         $"<a href=\"{site}index.html\">Anarchy Online Bulletin Board</a>", "") + $"""
@@ -415,6 +423,20 @@ Write("search.html", Header("", "Anarchy Online Bulletin Board - Search",
         <tr><td class="alt1 left">Invalid thread specified. If you followed a valid link, please notify the {webmaster}</td></tr></table>
 
         """ + Footer(site));
+}
+
+// Every thread in one file, for agents and other tools (the search page needs scripts): one row per thread, oldest
+// first, linked from About this archive and llms.txt. Sorted by date and number, not by the board lists' order, so
+// threads whose last posts share a minute don't swap places between builds. AGENTS.md explains the columns.
+{
+    string siteUrl = siteName != "" ? "https://anarchaeology.github.io/" + siteName + "/" : "";
+    var csv = new StringBuilder("thread,url,category,board,title,starter,first_post,last_post,last_poster,posts,missing,later_replies,source,saved_copy\n");
+    foreach (var t in threads.OrderBy(t => t.First).ThenBy(t => t.Key.Length).ThenBy(t => t.Key, StringComparer.Ordinal))
+        csv.AppendJoin(',', new[] {
+            t.Key, $"{siteUrl}thread/{t.Key}.html", t.Board.Category, t.Board.Shown, t.Title, t.StarterUnknown ? "" : t.Starter,
+            t.First.ToString("yyyy-MM-dd HH:mm", en), t.Last.ToString("yyyy-MM-dd HH:mm", en), t.LastAuthor,
+            t.Posts.ToString(en), t.Missing ? "yes" : "no", t.Later.ToString(en), t.Src, t.SavedCopy }.Select(CsvField)).Append('\n');
+    Write("data/threads.csv", csv.ToString());
 }
 
 // Remove pages from earlier builds that weren't written this time
@@ -566,6 +588,7 @@ static List<JsonElement> UniquePosts(JsonElement thread)
         .Where(p => !p.TryGetProperty("pid", out var pid) || seen.Add(pid.GetInt64())).ToList();
 }
 static string Enc(string s) => WebUtility.HtmlEncode(s);
+static string CsvField(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
 static IEnumerable<string> ReadLines(string path)
 {
@@ -623,7 +646,7 @@ static string Header(string root, string title, string nav, string badge, string
 static string Footer(string root) => $"""
     <p class="small tz">All times are GMT.</p>
     </div>
-    <p class="footer"><b>&lt; <a href="/">Anarchaeology</a> - <a href="{root}about.html">About this archive</a> &gt;</b></p>
+    <p class="footer"><b>&lt; <a href="/">Anarchaeology</a> - <a href="{root}about.html">About this archive</a>{(RepoUrl != "" ? $" - <a href=\"{Enc(RepoUrl)}\">GitHub</a>" : "")} &gt;</b></p>
     <p class="footer small">The Anarchy Online forums of 2000-2003, rebuilt from copies saved by the Internet Archive's Wayback Machine.<br>
     Not affiliated with Funcom. Anarchy Online is a trademark of Funcom. The posts are their writers' own.</p>
     </div>
@@ -702,6 +725,8 @@ string About()
         they started.</li>
         <li>Funcom's archive put runs of underscores in front of many names ("_____________Garnock"); they're shown
         without, as the forum showed them.</li>
+        <li>Every thread is listed in one file, <a href="data/threads.csv">threads.csv</a>, with its board, title,
+        starter, dates, number of posts and saved copy, for searching or counting them.</li>
         </ul>
 
         <h3>Removal</h3>
@@ -727,12 +752,16 @@ sealed class ThreadInfo
     public string Key = "", Src = "", Title = "", Starter = "", LastAuthor = "";
     public Board Board = null!;
     public int Posts, Pages, Icon;
+    public string SavedCopy = "";   // the Wayback Machine copy it was rebuilt from
+    public int Later;               // replies after 2003, left out
+    public bool Missing;            // a page, the first message or (pre-beta) a named message wasn't saved
     public bool StarterUnknown, PartlySaved;   // PartlySaved: pages lost or replies after 2003 left out, so Posts isn't the thread's own count   // the first message (or the whole first page) wasn't saved: Starter and First are the first saved post's
     public DateTime First, Last;
 }
 
 partial class Program
 {
+    static string RepoUrl = "";   // --repo: the footer's GitHub link (none without it)
     const string Masked = "[e-mail address removed]";
     static readonly Regex EmailRx = new(@"[\w.+-]+@(?:[\w-]+(?:\.[\w-]+)+|(?:hotmail|yahoo|aol|msn)\b)");   // also "name@aol", written without the .com
     static readonly Regex OwnDomainRx = new(@"(?:^|\.)(?:funcom\.\w+|anarchy-?online\.com|ageofconan\.com)$");
