@@ -26,6 +26,7 @@ using System.Text.RegularExpressions;
 if (args.Length < 3) { Console.Error.WriteLine("Usage: dotnet run BuildForum.cs -- THREADS.jsonl.gz THEMEFOLDER SITEFOLDER [--repo URL]"); return 2; }
 string threadsPath = args[0], themeDir = args[1], siteDir = args[2];
 string repo = args.SkipWhile(a => a != "--repo").Skip(1).FirstOrDefault() ?? "";
+RepoUrl = repo;
 const int PostsPerPage = 20, ThreadsPerPage = 50;
 var en = CultureInfo.InvariantCulture;
 
@@ -623,7 +624,7 @@ static string Header(string root, string title, string nav, string badge, string
 static string Footer(string root) => $"""
     <p class="small tz">All times are GMT.</p>
     </div>
-    <p class="footer"><b>&lt; <a href="/">Anarchaeology</a> - <a href="{root}about.html">About this archive</a> &gt;</b></p>
+    <p class="footer"><b>&lt; <a href="/">Anarchaeology</a> - <a href="{root}about.html">About this archive</a>{(RepoUrl != "" ? $" - <a href=\"{Enc(RepoUrl)}\">GitHub</a>" : "")} &gt;</b></p>
     <p class="footer small">The Anarchy Online forums of 2000-2003, rebuilt from copies saved by the Internet Archive's Wayback Machine.<br>
     Not affiliated with Funcom. Anarchy Online is a trademark of Funcom. The posts are their writers' own.</p>
     </div>
@@ -733,6 +734,7 @@ sealed class ThreadInfo
 
 partial class Program
 {
+    static string RepoUrl = "";   // --repo: the footer's GitHub link (none without it)
     const string Masked = "[e-mail address removed]";
     static readonly Regex EmailRx = new(@"[\w.+-]+@(?:[\w-]+(?:\.[\w-]+)+|(?:hotmail|yahoo|aol|msn)\b)");   // also "name@aol", written without the .com
     static readonly Regex OwnDomainRx = new(@"(?:^|\.)(?:funcom\.\w+|anarchy-?online\.com|ageofconan\.com)$");
