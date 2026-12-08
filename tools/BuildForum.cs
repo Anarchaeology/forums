@@ -604,12 +604,14 @@ static string SiteLine(string root, string title) =>
 
 // What a link shows when shared (Discord, Reddit, forums), mirroring the site's headers (owner, 3 Dec 2026): the small
 // line says where in Anarchaeology it is, the title names the page, the description says what it is (a thread's facts,
-// never its posts' words), with the site's logo.
+// never its posts' words), with the site's logo. The theme-color is the card's stripe, the same as on the rest of the
+// site: the bright edge of the logo's lower flame (owner, 8 Dec 2026). A phone's browser may tint its address bar with
+// it too, which the owner was fine with.
 static string Card(string site, string title, string desc) =>
     $"<meta name=\"description\" content=\"{Enc(desc)}\">\n<meta property=\"og:type\" content=\"website\">\n" +
     $"<meta property=\"og:site_name\" content=\"{Enc(site)}\">\n<meta property=\"og:title\" content=\"{Enc(title)}\">\n" +
     $"<meta property=\"og:description\" content=\"{Enc(desc)}\">\n<meta property=\"og:image\" content=\"https://anarchaeology.github.io/logo.png\">\n" +
-    "<meta name=\"twitter:card\" content=\"summary\">\n";
+    "<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"theme-color\" content=\"#c46a2c\">\n";
 // Points AI agents to llms.txt from the head, the way Photos, Theory and Timeline do: on the board list and About this
 // archive only, not on every board, thread and member page. The owner's final decision (7 Dec 2026): don't suggest
 // adding it to the other pages.
